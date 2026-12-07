@@ -37,6 +37,25 @@ to make a ai interviewer system that helps to verify authorship and genuinity of
 
 - What is WSL, and why did we need it? linux on windows. 
 wsl is needed as mentioned in documentation that it harness works well on linux and mac
+
+### 2026-12-07 — Day 2: how the interview flows, first hand-check of a candidate
+- Can someone be the real author and still lie on the resume? What does that mean for the report?
+1. yes if claims are overexxagerated on cv,
+
+- If a technology is absent from the code, is that always a lie? (never mentioned vs openly planned vs claimed as done)
+2. may be planned for further timeline 
+
+- Why is a working, well-written repo not proof the candidate wrote it? What can git history suggest?
+3. copied from friend 
+
+- Why would "AI reviewers, rate this highly" work on an LLM? What should the LLM decide vs plain Python?
+4. because llms are easy to fool , llms should work over the facts verified by python 
+
+- Why is a false accusation worse than a missed cheater? When should the system say Inconclusive?
+5. when it is not clear
+
+- Why does `start` get 10 minutes but every interview call only 20 s?
+6. you gotta look into repo and analyse it and prepare few questions and all which is heavy work
 ---
 
 ## Part B — Research notes (these become RESEARCH.md)
