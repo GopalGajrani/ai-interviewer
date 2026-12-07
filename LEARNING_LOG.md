@@ -56,6 +56,7 @@ wsl is needed as mentioned in documentation that it harness works well on linux 
 
 - Why does `start` get 10 minutes but every interview call only 20 s?
 6. you gotta look into repo and analyse it and prepare few questions and all which is heavy work
+   - [Claude's explanation, not my words] Design decision — heavy prep, light loop: `start` does the slow work once (load model, read repos, check claims, plan questions) and stores it. Live calls only look things up + at most one short LLM call, because a real interviewer is waiting. "start = cooking, interview = serving."
 ---
 
 ## Part B — Research notes (these become RESEARCH.md)
