@@ -36,13 +36,20 @@ python3 -m harness run --class interviewer/copilot.py:MyCopilot --mode ai_only -
 python3 -m harness rank --class interviewer/copilot.py:MyCopilot --runs runs/a runs/b
 ```
 
+Unit tests (standard library only, no extra installs):
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
 The final submission is a Kaggle notebook (T4 GPU) whose last cell is `run(MyCopilot())`.
 
 ## Project layout
 
 | Folder | What it is |
 | --- | --- |
-| `interviewer/` | Our system (in progress) |
+| `interviewer/` | Our system (in progress). `facts.py`: finds resume projects and matches them to repos |
+| `tests/` | Unit tests for our system |
 | `eval/` | Our test lab: synthetic candidates and metrics (planned) |
 | `docs/` | Short architecture notes |
 | `harness/`, `schemas/`, `candidates/`, `ranking/`, `examples/`, `kit_docs/` | Organizers' starter kit, unchanged |
