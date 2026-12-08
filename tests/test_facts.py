@@ -10,9 +10,12 @@ general rules (exact quotes, every repo matched), never their names or content.
 import json
 import os
 import re
+import subprocess
+import tempfile
 import unittest
 
-from interviewer.facts import match_repos, parse_resume_projects, read_text
+from interviewer.facts import (MAX_FILE_BYTES, match_repos, parse_resume_projects,
+                               read_build, read_repo, read_text, split_lines)
 
 
 def names(projects):
@@ -164,6 +167,130 @@ class MatchRepos(unittest.TestCase):
         self.assertEqual(projects[1].match, None)
 
 
+# ---------------------------------------------------------------------------
+# Slice 2: reading repositories.
+# ---------------------------------------------------------------------------
+
+def git(repo, *args, date="2026-01-01T10:00:00+00:00"):
+    """Run git in a test repo, with a fixed author and date so tests are repeatable."""
+    env = dict(os.environ, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+    subprocess.run(["git", "-c", "safe.directory=*", "-c", "user.name=Test Author",
+                    "-c", "user.email=test@example.com", "-C", repo, *args],
+                   check=True, capture_output=True, env=env)
+
+
+def write(repo, path, data):
+    full = os.path.join(repo, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "wb") as f:
+        f.write(data)
+
+
+def harness_line_count(repo, path):
+    """Count lines the way harness/reference.py does: the file on main, split at b"\\n"."""
+    blob = subprocess.run(["git", "-c", "safe.directory=*", "-C", repo,
+                           "cat-file", "blob", "main:" + path],
+                          check=True, capture_output=True).stdout
+    lines = blob.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    return len(lines)
+
+
+class SplitLines(unittest.TestCase):
+
+    def test_counts_like_the_harness(self):
+        self.assertEqual(split_lines("a\nb\n"), ["a", "b"])        # final newline: not a line
+        self.assertEqual(split_lines("a\nb"), ["a", "b"])          # no final newline
+        self.assertEqual(split_lines("a\n\n"), ["a", ""])          # an empty last line counts
+        self.assertEqual(split_lines("a\r\nb\r\n"), ["a", "b"])    # Windows line endings
+        self.assertEqual(split_lines(""), [])
+
+
+class ReadRepo(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = os.path.join(self.tmp.name, "demo")
+        os.makedirs(self.repo)
+        git(self.repo, "init", "-q", "-b", "main")
+        write(self.repo, "src/app.py", b"import os\nprint(1)\n")
+        write(self.repo, "notes.txt", b"no final newline")
+        write(self.repo, "win.txt", b"one\r\ntwo\r\n")
+        write(self.repo, "logo.png", b"\x89PNG\0\0binary")
+        write(self.repo, "big.txt", b"a" * (MAX_FILE_BYTES + 1))
+        try:
+            os.symlink("notes.txt", os.path.join(self.repo, "link.txt"))
+        except OSError:
+            pass                                    # no symlinks on this system
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "first version", date="2026-01-01T10:00:00+00:00")
+        write(self.repo, "src/app.py", b"import os\nprint(2)\nprint(3)\n")
+        git(self.repo, "commit", "-q", "-am", "second", date="2026-01-05T10:00:00+00:00")
+        self.facts = read_repo({"name": "demo", "url": "x", "path": self.repo}, [])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_reads_text_files_with_harness_line_numbers(self):
+        f = self.facts.files
+        self.assertEqual(sorted(f), ["notes.txt", "src/app.py", "win.txt"])
+        self.assertEqual(f["src/app.py"], ["import os", "print(2)", "print(3)"])
+        self.assertEqual(f["notes.txt"], ["no final newline"])
+        for path, lines in f.items():
+            self.assertEqual(len(lines), harness_line_count(self.repo, path), path)
+
+    def test_skipped_files_are_listed_not_dropped(self):
+        skipped = " ".join(self.facts.skipped)
+        self.assertIn("logo.png: binary", skipped)
+        self.assertIn("big.txt: larger than", skipped)
+        if os.path.islink(os.path.join(self.repo, "link.txt")):
+            self.assertIn("link.txt: not a regular file", skipped)
+
+    def test_commits_oldest_first_with_sizes(self):
+        c = self.facts.commits
+        self.assertEqual([x.message for x in c], ["first version", "second"])
+        self.assertEqual(c[0].author, "Test Author")
+        self.assertTrue(c[0].date.startswith("2026-01-01"))
+        self.assertEqual((c[1].files, c[1].added, c[1].removed), (1, 2, 1))
+        self.assertEqual(len(c[0].id), 40)          # full commit id
+        self.assertEqual(self.facts.problems, [])
+
+    def test_broken_repo_reports_problem_instead_of_crashing(self):
+        facts = read_repo({"name": "gone", "url": "x",
+                           "path": os.path.join(self.tmp.name, "missing")}, [])
+        self.assertEqual((facts.files, facts.commits), ({}, []))
+        self.assertTrue(facts.problems)
+
+
+class ReadBuild(unittest.TestCase):
+
+    def test_failed_build_has_no_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = os.path.join(tmp, "build.log")
+            write(tmp, "build.log", b"error: missing header\n")
+            build = read_build({"repo": "r", "status": "failure", "build_log_path": log,
+                                "run_exit_code": None, "run_output_path": None})
+        self.assertEqual(build.status, "failure")
+        self.assertIsNone(build.run_ok)
+        self.assertIsNone(build.run_output)
+        self.assertIn("missing header", build.build_log)
+
+    def test_build_ok_but_run_failed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "b.log", b"ok\n")
+            write(tmp, "r.txt", b"Traceback\n")
+            build = read_build({"repo": "r", "status": "success",
+                                "build_log_path": os.path.join(tmp, "b.log"),
+                                "run_exit_code": 1,
+                                "run_output_path": os.path.join(tmp, "r.txt")})
+        self.assertEqual(build.status, "success")
+        self.assertFalse(build.run_ok)
+
+    def test_repo_without_build_entry(self):
+        self.assertIsNone(read_build(None))
+
+
 class SampleRules(unittest.TestCase):
     """General rules on every sample candidate (no names or content used)."""
 
@@ -186,6 +313,28 @@ class SampleRules(unittest.TestCase):
                 matched = sorted(p.repo for p in projects if p.repo)
                 self.assertEqual(matched, sorted(r["name"] for r in meta["repos"]))
                 self.assertTrue(all(p.match == "link" for p in projects if p.repo))
+
+    def test_sample_repos_read_with_harness_line_numbers(self):
+        root = "candidates"
+        if not os.path.isdir(root):
+            self.skipTest("no sample candidates")
+        with tempfile.TemporaryDirectory() as tmp:
+            for c in sorted(os.listdir(root)):
+                meta_path = os.path.join(root, c, "candidate.json")
+                if not os.path.isfile(meta_path):
+                    continue
+                meta = json.loads(read_text(meta_path))
+                for r in meta["repos"]:
+                    clone = os.path.join(tmp, c, r["name"])
+                    subprocess.run(["git", "-c", "safe.directory=*", "clone", "-q",
+                                    os.path.join(root, c, r["bundle"]), clone], check=True)
+                    facts = read_repo({"name": r["name"], "url": r["url"], "path": clone}, [])
+                    with self.subTest(candidate=c, repo=r["name"]):
+                        self.assertEqual(facts.problems, [])
+                        self.assertTrue(facts.files)
+                        self.assertTrue(facts.commits)
+                        for path, lines in facts.files.items():
+                            self.assertEqual(len(lines), harness_line_count(clone, path))
 
 
 if __name__ == "__main__":

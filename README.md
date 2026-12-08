@@ -48,7 +48,7 @@ The final submission is a Kaggle notebook (T4 GPU) whose last cell is `run(MyCop
 
 | Folder | What it is |
 | --- | --- |
-| `interviewer/` | Our system (in progress). `facts.py`: finds resume projects and matches them to repos |
+| `interviewer/` | Our system (in progress). `facts.py`: finds resume projects, matches them to repos, and reads each repo (files, commit history, build result) |
 | `tests/` | Unit tests for our system |
 | `eval/` | Our test lab: synthetic candidates and metrics (planned) |
 | `docs/` | Short architecture notes |

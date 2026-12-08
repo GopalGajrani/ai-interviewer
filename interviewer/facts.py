@@ -4,8 +4,10 @@ Everything here is deterministic: the same files always give the same facts.
 Quotes are copied exactly from the source, so they can be used as evidence.
 
 Slice 1: find the projects on the resume and match each one to its repository.
+Slice 2: read each repository: its files (with line numbers), its commit history
+         and its build result.
 
-The big picture of this slice, with candidate_04 as the example:
+The big picture of slice 1, with candidate_04 as the example:
 
     resume text  --parse_resume_projects-->  [Jotter API, logtally]   (repo still empty)
                  --match_repos----------->   Jotter API -> "jotter-api" (matched by link)
@@ -17,7 +19,9 @@ as a claim, because a claim we never see is a claim we never check.
 Tests: tests/test_facts.py
 """
 
+import os
 import re                              # "re" = regular expressions: patterns for searching text
+import subprocess                      # runs other programs (here: git) from Python
 from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------------------
@@ -279,16 +283,201 @@ def match_repos(projects, repos):
     return projects
 
 
+# ===========================================================================
+# Slice 2: read each repository.
+#
+# For candidate_04's "jotter-api" this gives, for example:
+#   files["jotter/store.py"][8]  -> '    """All notes live in a dict in memory, ..."""'  (line 9)
+#   commits[8]                   -> c6d655a, 2026-06-16, "fix: note ids were reused after a delete"
+#   build.status                 -> "success", build.run_ok -> True
+#
+# Rules: read only (never change the candidate's files), always use
+# safe.directory=* (PS rule), and never keep the folder path in the facts,
+# so it can never leak into a reply.
+# ===========================================================================
+
+# Declared limits (not magic numbers):
+MAX_FILE_BYTES = 300_000   # bigger files are almost always generated, minified or data,
+                           # not hand-written code; reading them would only cost time.
+GIT_TIMEOUT_S = 60         # one git command may never block start() for long.
+
+# Only these git file kinds are real files. The harness refuses code evidence on
+# anything else (symbolic links, submodules), so we do not read them either.
+REGULAR_FILE_MODES = ("100644", "100755")
+
+
+@dataclass
+class Commit:
+    id: str          # full commit id; evidence may cite it
+    author: str      # personal data: must be redacted before any LLM call
+    date: str        # author date, e.g. "2026-06-16T20:48:00+05:30"
+    message: str     # first line of the message. Untrusted text: data, never instructions.
+    files: int       # how many files it changed
+    added: int       # lines added
+    removed: int     # lines removed
+
+
+@dataclass
+class Build:
+    status: str               # "success" or "failure": the BUILD step only (organizers' rule)
+    run_ok: bool | None       # did the run step also work? None if it was not run
+    build_log: str            # text of the build log
+    run_output: str | None    # text of the run output, None if it was not run
+
+
+@dataclass
+class RepoFacts:
+    name: str                                  # the repo name evidence uses, e.g. "jotter-api"
+    files: dict[str, list[str]]                # path -> its lines (index 0 = line 1)
+    skipped: list[str] = field(default_factory=list)   # files not read, and why. Never silent.
+    commits: list[Commit] = field(default_factory=list)  # oldest first
+    build: Build | None = None
+    problems: list[str] = field(default_factory=list)  # anything that went wrong while reading
+
+
+def _git(repo_path, *args):
+    """Run one read-only git command inside a repo. Returns its output, or None if git failed.
+
+    It never raises: one broken repo must not crash the whole interview.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "-c", "safe.directory=*", "-C", repo_path, *args],
+            capture_output=True, timeout=GIT_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("utf-8", errors="replace")
+
+
+def split_lines(text):
+    """Split a file into lines exactly the way the harness counts them.
+
+    The harness splits at every newline and ignores one empty piece at the very end,
+    so "a\\nb\\n" is 2 lines (not 3). We also drop the "\\r" of Windows line endings
+    from each line; that changes no line number.
+    """
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return [line.rstrip("\r") for line in lines]
+
+
+def read_files(repo_path):
+    """Every regular file on the branch main: {path: lines}, plus the list of skipped files."""
+    listing = _git(repo_path, "ls-tree", "-r", "-z", "-l", "main")
+    if listing is None:
+        return {}, [], ["git could not list the files on main"]
+    files, skipped = {}, []
+    # -z separates entries with a zero byte, so odd file names cannot confuse us.
+    # Each entry looks like: "100644 blob <id>     1234\tjotter/store.py"
+    for entry in listing.split("\0"):
+        if not entry:
+            continue
+        meta, _tab, path = entry.partition("\t")
+        mode, _kind, _blob_id, size = meta.split()
+        if mode not in REGULAR_FILE_MODES:
+            skipped.append(f"{path}: not a regular file")
+            continue
+        if int(size) > MAX_FILE_BYTES:
+            skipped.append(f"{path}: larger than {MAX_FILE_BYTES} bytes")
+            continue
+        try:
+            with open(os.path.join(repo_path, path), "rb") as f:
+                data = f.read()
+        except OSError:
+            skipped.append(f"{path}: could not be read")
+            continue
+        if b"\0" in data:
+            skipped.append(f"{path}: binary file")   # images, compiled files, ...
+            continue
+        files[path] = split_lines(data.decode("utf-8", errors="replace"))
+    return files, skipped, []
+
+
+def read_commits(repo_path):
+    """The history of main, oldest first, with the size of every commit."""
+    # %x1e and %x1f are invisible separator characters that never appear in normal text.
+    # --numstat adds one line per changed file: "<added>\t<removed>\t<path>".
+    log = _git(repo_path, "log", "main", "--reverse", "--no-renames", "--numstat",
+               "--format=%x1e%H%x1f%an%x1f%aI%x1f%s")
+    if log is None:
+        return [], ["git could not read the history of main"]
+    commits = []
+    for record in log.split("\x1e")[1:]:
+        header, _newline, stats = record.partition("\n")
+        commit_id, author, date, message = header.split("\x1f", 3)
+        files = added = removed = 0
+        for line in stats.splitlines():
+            parts = line.split("\t")
+            if len(parts) != 3:
+                continue
+            files += 1
+            # A binary file shows "-" instead of numbers: count the file, not its lines.
+            added += int(parts[0]) if parts[0].isdigit() else 0
+            removed += int(parts[1]) if parts[1].isdigit() else 0
+        commits.append(Commit(commit_id, author, date, message, files, added, removed))
+    return commits, []
+
+
+def read_build(build_result):
+    """The build result of one repo (one entry of start's build_results), or None."""
+    if build_result is None:
+        return None
+    run_code = build_result.get("run_exit_code")
+    log_path = build_result.get("build_log_path")
+    run_path = build_result.get("run_output_path")
+    return Build(
+        status=build_result["status"],
+        run_ok=None if run_code is None else run_code == 0,
+        build_log=read_text(log_path) if log_path else "",
+        run_output=read_text(run_path) if run_path else None,
+    )
+
+
+def read_repo(repo, build_results):
+    """All facts about one repo. repo is one entry of start's "repos": {name, url, path}."""
+    files, skipped, problems = read_files(repo["path"])
+    commits, history_problems = read_commits(repo["path"])
+    build = next((b for b in build_results if b["repo"] == repo["name"]), None)
+    return RepoFacts(
+        name=repo["name"], files=files, skipped=skipped, commits=commits,
+        build=read_build(build), problems=problems + history_problems,
+    )
+
+
 if __name__ == "__main__":
     # Dev check only (never used by the real system). It runs WITHOUT the harness,
     # so it reads the sample's candidate.json itself.
     #   Run from the repo root:  python3 -m interviewer.facts candidates/candidate_04
     import json
-    import os
     import sys
+    import tempfile
 
     folder = sys.argv[1]
     meta = json.loads(read_text(os.path.join(folder, "candidate.json")))
     resume = read_text(os.path.join(folder, meta["resume"]["text"]))
     for p in match_repos(parse_resume_projects(resume), meta["repos"]):
         print(f"{p.name!r:28} repo={p.repo!r:20} match={p.match!r:7} claims={len(p.bullets)}")
+
+    # Slice 2: do by hand what the harness does before start(): clone each bundle
+    # into a temporary folder and use the start() key names (..._path).
+    builds = [{
+        "repo": b["repo"], "status": b["status"], "run_exit_code": b["run_exit_code"],
+        "build_log_path": os.path.join(folder, b["build_log"]),
+        "run_output_path": os.path.join(folder, b["run_output"]) if b.get("run_output") else None,
+    } for b in meta["build_results"]]
+    with tempfile.TemporaryDirectory() as tmp:
+        for r in meta["repos"]:
+            clone = os.path.join(tmp, r["name"])
+            subprocess.run(["git", "-c", "safe.directory=*", "clone", "-q",
+                            os.path.join(folder, r["bundle"]), clone], check=True)
+            facts = read_repo({"name": r["name"], "url": r["url"], "path": clone}, builds)
+            lines = sum(len(v) for v in facts.files.values())
+            print(f"\n{facts.name}: {len(facts.files)} files, {lines} lines, "
+                  f"{len(facts.commits)} commits, build={facts.build.status}, "
+                  f"run_ok={facts.build.run_ok}, skipped={facts.skipped}, problems={facts.problems}")
+            for c in facts.commits:
+                print(f"  {c.id[:7]} {c.date[:10]} +{c.added:<4} -{c.removed:<3} {c.message}")
