@@ -6,6 +6,8 @@ Quotes are copied exactly from the source, so they can be used as evidence.
 Slice 1: find the projects on the resume and match each one to its repository.
 Slice 2: read each repository: its files (with line numbers), its commit history
          and its build result.
+Slice 3a: search the candidate's own code (not vendored code) for a term,
+          giving real line numbers that can become evidence.
 
 The big picture of slice 1, with candidate_04 as the example:
 
@@ -446,6 +448,69 @@ def read_repo(repo, build_results):
         name=repo["name"], files=files, skipped=skipped, commits=commits,
         build=read_build(build), problems=problems + history_problems,
     )
+
+
+# ---------------------------------------------------------------------------
+# Slice 3a: search the candidate's own code for a term, with real line numbers.
+# ---------------------------------------------------------------------------
+
+# Code the candidate did not write: copied libraries and build output.
+# A hit in here proves nothing about the candidate, so we never search it.
+VENDORED_DIRS = ("node_modules", "vendor", "third_party", "dist", "build",
+                 ".venv", "venv", "site-packages", "__pycache__")
+GENERATED_SUFFIXES = (".min.js", ".min.css", ".map", ".lock",
+                      "package-lock.json", "yarn.lock", "pnpm-lock.yaml")
+
+MAX_HITS = 3   # evidence should point to a few clear places, not every mention
+
+
+@dataclass
+class Hit:
+    path: str    # file inside the repo, e.g. "jotter/store.py"
+    line: int    # line number counted from 1, exactly like the harness
+    text: str    # the line itself, so a person (or later the LLM) can read it
+
+
+def is_vendored(path):
+    """True if a file is copied or generated code, not the candidate's own."""
+    folders = path.split("/")[:-1]
+    return (any(f in VENDORED_DIRS for f in folders)
+            or path.lower().endswith(GENERATED_SUFFIXES))
+
+
+def _term_pattern(term):
+    # Whole word, any case. We do not use \b because it breaks on terms that
+    # end in a symbol, like "C++" or ".NET". Instead: no letter, digit or _
+    # may touch the term on either side.
+    #   "redis" matches "import redis" and "Redis cache", not "redistribute".
+    return re.compile(r"(?<![A-Za-z0-9_])" + re.escape(term) + r"(?![A-Za-z0-9_])",
+                      re.IGNORECASE)
+
+
+def find_term(repo, term, limit=MAX_HITS):
+    """Where a term appears in the candidate's own files: the first `limit` hits.
+
+    Files are searched in sorted path order, so the same repo always gives the
+    same hits (determinism). Returns [] when the term is missing. Missing means
+    "we could not find it", never "the claim is false".
+    """
+    pattern = _term_pattern(term)
+    hits = []
+    for path in sorted(repo.files):
+        if is_vendored(path):
+            continue
+        for number, text in enumerate(repo.files[path], start=1):
+            if pattern.search(text):
+                hits.append(Hit(path, number, text))
+                if len(hits) == limit:
+                    return hits
+    return hits
+
+
+def code_evidence(repo, hit):
+    """One hit as a code evidence object (format: kit_docs/REPORT_FORMAT.md)."""
+    return {"type": "code", "repo": repo.name, "path": hit.path,
+            "start_line": hit.line, "end_line": hit.line}
 
 
 if __name__ == "__main__":

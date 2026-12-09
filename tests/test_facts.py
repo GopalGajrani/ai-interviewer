@@ -14,7 +14,8 @@ import subprocess
 import tempfile
 import unittest
 
-from interviewer.facts import (MAX_FILE_BYTES, match_repos, parse_resume_projects,
+from interviewer.facts import (MAX_FILE_BYTES, RepoFacts, code_evidence, find_term,
+                               is_vendored, match_repos, parse_resume_projects,
                                read_build, read_repo, read_text, split_lines)
 
 
@@ -289,6 +290,53 @@ class ReadBuild(unittest.TestCase):
 
     def test_repo_without_build_entry(self):
         self.assertIsNone(read_build(None))
+
+
+class FindTerm(unittest.TestCase):
+    """Slice 3a: search the candidate's own code."""
+
+    def setUp(self):
+        self.repo = RepoFacts(name="demo", files={
+            "app/cache.py": ["import os", "import redis", "", "r = redis.Redis()"],
+            "app/util.py": ["# redistribute the load"],
+            "node_modules/flask/index.js": ["flask flask flask"],
+            "static/app.min.js": ["flask"],
+            "README.md": ["Written in C++ and Python."],
+        })
+
+    def test_real_line_numbers_from_one(self):
+        hits = find_term(self.repo, "redis")
+        self.assertEqual([(h.path, h.line) for h in hits],
+                         [("app/cache.py", 2), ("app/cache.py", 4)])
+        self.assertEqual(hits[0].text, "import redis")
+
+    def test_whole_word_any_case(self):
+        # "Redis" finds "redis", but "redistribute" is a different word.
+        paths = {h.path for h in find_term(self.repo, "Redis")}
+        self.assertNotIn("app/util.py", paths)
+
+    def test_vendored_and_minified_code_is_ignored(self):
+        self.assertEqual(find_term(self.repo, "flask"), [])
+
+    def test_term_with_symbols(self):
+        [hit] = find_term(self.repo, "C++")
+        self.assertEqual((hit.path, hit.line), ("README.md", 1))
+
+    def test_limit_and_same_order_every_time(self):
+        self.assertEqual(len(find_term(self.repo, "redis", limit=1)), 1)
+        self.assertEqual(find_term(self.repo, "redis"), find_term(self.repo, "redis"))
+
+    def test_code_evidence_format(self):
+        [hit] = find_term(self.repo, "C++")
+        self.assertEqual(code_evidence(self.repo, hit),
+                         {"type": "code", "repo": "demo", "path": "README.md",
+                          "start_line": 1, "end_line": 1})
+
+    def test_is_vendored(self):
+        self.assertTrue(is_vendored("web/node_modules/x/a.js"))
+        self.assertTrue(is_vendored("package-lock.json"))
+        self.assertFalse(is_vendored("src/build_graph.py"))   # a file named "build..." is fine
+        self.assertFalse(is_vendored("src/vendor.py"))        # only a FOLDER named vendor counts
 
 
 class SampleRules(unittest.TestCase):
