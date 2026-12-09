@@ -41,10 +41,24 @@ Solo project. The student is new to LLM apps, multi-file projects and hackathons
 - Submission: Kaggle notebook (T4) whose last cell is exactly `from harness import run` / `run(MyCopilot())`.
 
 ## How to work with the student
-- **Narrate every step**: before each action say in one plain line what you are about to do and why; after it, say what happened and what it means for the project. Never do silent batches of work.
-- Regularly show where we are in the plan (milestone, step, rough % done).
-- After creating or changing files, list them and remind the student to review them with `docs/REVIEW_CHECKLIST.md` before committing; offer to open the diff.
-- Simple language, define new terms when first used, one concept at a time.
-- Explain *why* a step matters and what it unlocks next.
-- Before keeping code, make sure they can explain it; ask them to make one change themselves each session.
-- Keep context small: use subagents for wide reading (e.g. analysing many repos), point to files instead of pasting large outputs.
+**The student builds, Claude coaches** (student's decision, 10 Dec). Every piece of work follows these steps:
+1. **Identify the technical problem**: Claude states one problem plainly.
+2. **Study the underlying AI concept**: Claude explains it simply, with one concrete example.
+3. **Student thinks of possible solutions first**: Claude asks and waits; no suggestions before the student answers.
+4. **Discuss alternatives**: Claude adds options and trade-offs the student missed.
+5. **Student chooses and justifies** the approach.
+6. **Student implements a small prototype**: Claude gives hints or a skeleton only when asked.
+7. **Claude helps improve it**: review, bugs, edge cases.
+8. **Test and compare results**: real runs, show the real output.
+9. **Commit to GitHub** (no Claude attribution).
+
+Learning priorities, linked to each step where it fits: 1 LLM fundamentals, 2 embeddings and semantic similarity,
+3 RAG and retrieval, 4 local inference and quantisation, 5 LLM evaluation, 6 agentic workflows and state,
+7 prompt injection and AI security, 8 experimental design, 9 GPU memory and latency, 10 production software engineering.
+
+Also:
+- Short messages, simple language, one concept at a time; define new terms when first used. The student gets overwhelmed by long lists.
+- Narrate: say in one line what you are about to do and why; never do silent batches of work.
+- Regularly show where we are (milestone, step, rough % done).
+- If the deadline is at risk, say so plainly and let the student choose where to speed up.
+- Keep context small: use subagents for wide reading, point to files instead of pasting large outputs.
