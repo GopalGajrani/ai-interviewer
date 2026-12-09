@@ -24,19 +24,19 @@ This is taken from the PS PDF and the kit's PROTOCOL.md and REPORT_FORMAT.md. **
 - [ ] M2. Judge each answer against the asked question, the code, the project history and the candidate's earlier answers.
 - [ ] M2/M3. Judge **what the candidate knows, not how they say it**: nervous, brief or imperfect-English answers get the same result.
 - [ ] M2. `record` returns an assessment plus a `follow_up` (the key is always present, and may be null), with answer evidence.
-- [ ] M1. `notes` returns `verified`, `contradicted` and `unclear`. All 3 keys are always present, even before the first turn. Evidence is required except under unclear.
+- [x] M1. `notes` returns `verified`, `contradicted` and `unclear`. All 3 keys are always present, even before the first turn. Evidence is required except under unclear.
 - [ ] M1. **At most 10 questions in total**, counting the interviewer's own questions. No `suggest` after turn 10.
 - [ ] M1. Questions are only about the project and the job. **No personal questions and nothing about protected attributes.**
 - [ ] M1/M3. **AI-only mode:** every suggestion is asked as-is, and the system **decides itself when it has enough evidence**, ending with `question: null` within 10 questions.
-- [ ] M1. The rules of the call order are handled:
+- [x] M1. The rules of the call order are handled:
   - `report` can be called with 0 turns;
   - `notes` can be called at any time;
   - nothing is called after `report`.
 - [ ] M2. Every method **except `start` and `rank` replies in under 20 s**, correctly (section 3A).
 
 **C. Final report: `report` (worth 10 points)**
-- [ ] M1. An overall verdict of `Author`, `Not Author` or `Inconclusive`, with exact spelling, plus a verdict per project (the same projects as the brief).
-- [ ] M1. Levels 1–4 or null for `ownership`, `understanding` and `design_reasoning`.
+- [x] M1. An overall verdict of `Author`, `Not Author` or `Inconclusive`, with exact spelling, plus a verdict per project (the same projects as the brief).
+- [x] M1. Levels 1–4 or null for `ownership`, `understanding` and `design_reasoning`.
 - [ ] M1. One `job_fit` entry **per concrete JD requirement**.
 - [ ] M1/M2. Each verdict and level cites **both the conversation moment and the code** it's based on. Author, Not Author and levels 1–4 need at least one evidence object.
 - [ ] M1. **Inconclusive when the evidence is thin. No guessing.** False accusations cost more than missed cheaters.

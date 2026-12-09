@@ -10,17 +10,26 @@ Updated at the end of every session with `/wrap`. A new session starts by readin
 - M4 Explained & shipped ............ 24–29 Dec
 
 ## Current status
-- Milestone: **M1, `facts.py` done for M1 (slices 1, 2, 3a)**. Overall ~24%. Next: `copilot.py` (PROTOCOL.md already read, nothing written yet).
-  M1 is tight: `copilot.py` + simple questions/report must be done by 12 Dec.
-- Pipeline: ✅ read resume → ✅ read code → ⏸ check claims (moved to M2, see plan change) → ⬜ connect to harness (`copilot.py`) → ⬜ questions → ⬜ judge answers → ⬜ report
-- GitHub: private repo `GopalGajrani/ai-interviewer`, branch `main`. Last pushed commit `0ae1941`.
+- Milestone: **M1, step 1 (`copilot.py` slice 1) done**. Overall ~32%. Next: M1 step 2 (questions from the brief, `job_fit`).
+  M1 is tight: simple questions/report must be done by 12 Dec.
+- Pipeline: ✅ read resume → ✅ read code → ⏸ check claims (moved to M2, see plan change) → ✅ connect to harness (`copilot.py`) → ⬜ questions → ⬜ judge answers → ⬜ report
+- GitHub: private repo `GopalGajrani/ai-interviewer`, branch `main`. Last pushed commit `f26d739`.
+- `interviewer/copilot.py` slice 1 (9 Dec, 2nd session): all 7 methods. `start` loops over RESUME projects (not repos, unlike the
+  organizers' example) so a project without a repo still appears. Claims all `unverifiable` (resume line as evidence);
+  2 generic statements per repo (commit count, build result), each with real evidence. `suggest`: 4 placeholder
+  questions, one per area; AI-only stops after 4 (declared as a heuristic in the report). `report`: Inconclusive, null
+  levels, `job_fit` empty. `rank`: sorted by candidate id (deterministic). `notes()`: 3 empty lists, written test-first
+  by the student (`tests/test_copilot.py`, red → green). 32 tests pass.
+- Harness (9 Dec): 6 candidates × copilot (demo script, notes after each turn) + ai_only (10 scripted answers) = 12/12
+  valid, exit 0; a 0-turn run is valid too. Without `--script` the harness is interactive (waits for typed answers).
+- `rank` NOT tested yet: each sample has its own JD and the harness only ranks runs made with the same
+  `--job-description`.
 - Built so far:
   - `interviewer/facts.py` slice 1: finds resume projects (heading check by section words, blocks, claims kept word for word, nothing dropped silently), unique names, matches repos by link then name (`match` = "link"/"name"), each repo once.
   - `interviewer/facts.py` slice 2: `_git` (safe.directory, read-only, never crashes → `problems`), `split_lines` (harness line counting), `read_files` (+ `skipped` list with reasons; MAX_FILE_BYTES=300000), `read_commits` (oldest first, sizes), `read_build`, `read_repo` → `RepoFacts`.
   - `interviewer/facts.py` slice 3a: `find_term` (whole word, any case, skips vendored code, ≤3 hits), `is_vendored` (folders incl. `coverage/`, `htmlcov/` — student's own change, test-first), `code_evidence`. Has 5 known issues (below).
   - `tests/test_facts.py`: 31 tests, all pass (`python3 -m unittest discover -s tests -v` in WSL).
   - `README.md` (Claude maintains it), setup files, `/quiz`, `/wrap`, protect-docs hook.
-- Harness cannot run our system yet (no `copilot.py`). Organizers' example still passes (`runs/wsl-*`).
 - Student understands: the 7-call flow; repo proves claims, interview proves authorship; Python reads/selects/checks, LLM interprets selected pieces, Python decides; missing ≠ contradicted; git history is a hint, not proof; build vs run.
 
 ## Plan change (agreed 9 Dec)
@@ -36,12 +45,11 @@ So: **Python finds and checks, the LLM interprets.**
 - `find_term` is kept: unused in M1, a helper at most in M2.
 
 ## Next step (in order)
-1. **`interviewer/copilot.py`**, in small slices: first read `examples/docker/copilot.py` (organizers' minimal
-   example) and `examples/sample_run/brief.json`; then a skeleton with the 7 methods, `start` returning a valid
-   brief from facts.py (all claims `unverifiable`); run the harness on one candidate and SHOW the real output.
-   Student writes `notes()` themselves (3 keys always present, even before turn 1), test-first.
-   Then run all 6 candidates in copilot and ai_only.
-2. Simple rule-based questions + report (no LLM) to finish M1.
+1. **M1 step 2:** `job_fit` = one entry per JD requirement (careful: no format-specific patterns; decide with the
+   student how to find requirements generally), and questions that use the brief (project names, statements).
+   Show real output first.
+2. **Test `rank`:** rerun 2–3 candidates with one shared `--job-description`, rank twice, check same order.
+   Also test a resume project with NO repo (repo null, build "unknown") with a made-up candidate.
 3. If time: fix the "redis" test examples (switch to a word in no sample).
 4. (M2, not now) Start of M2: decide HOW the LLM gets the code. Measured 9 Dec: sample repos are 296–1813 lines,
    ~2.8k–16k tokens (chars/4), avg ~7.8k. Small enough that a local model with a 32k context could read a
@@ -112,3 +120,6 @@ switch to a word in no sample to make "nothing depends on the samples" easy to p
   Measured repo sizes (3k–16k tokens) → M2 idea: whole repo in context, Python checks citations. Student's rule:
   no format-specific patterns in Python. Student's first own test-first change (coverage/htmlcov), committed
   `0ae1941` and pushed. Quiz 2.3/5. Read PROTOCOL.md for copilot.py; stopped before writing it.
+- 2026-12-09 (2nd session): `copilot.py` slice 1 written; harness runs end to end (12/12 valid + 0-turn run). Explained build status,
+  evidence items, claims vs statements, heuristics, modes. Student wrote `notes()` test-first (red → green).
+  Committed `f26d739` and pushed. Student noted statements are generic (same 2 per repo) → richer in M2.
