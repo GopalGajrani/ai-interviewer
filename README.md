@@ -24,7 +24,10 @@ Work in progress. Milestone 1 of 4 (a valid and honest system with no language m
 - Done: `interviewer/facts.py` reads the resume projects, matches them to repos, and reads each repo's files,
   history and build result; a search helper finds terms in the candidate's own code (not vendored code).
   31 unit tests pass (`python3 -m unittest discover -s tests`).
-- Next: `interviewer/copilot.py`, so the harness can run the system. The commands below need it.
+- In progress: `interviewer/copilot.py` (slice 1). The harness runs end to end on all 6 samples in both modes
+  with valid replies, except `notes()`, which is not written yet. Every claim is `unverifiable` and the report
+  is `Inconclusive` for now: nothing is judged yet, so any other answer would be a guess.
+- Next: `notes()` (test-first), then simple rule-based questions and `job_fit` to finish milestone 1.
 - Claim checking (verified / contradicted) comes in milestone 2, with a local language model.
 
 ## How to run
