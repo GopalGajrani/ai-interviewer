@@ -21,6 +21,12 @@ It reads the candidate's resume, the job description, their code repositories (w
 
 Work in progress. Milestone 1 of 4 (a valid and honest system with no language model yet).
 
+- Done: `interviewer/facts.py` reads the resume projects, matches them to repos, and reads each repo's files,
+  history and build result; a search helper finds terms in the candidate's own code (not vendored code).
+  31 unit tests pass (`python3 -m unittest discover -s tests`).
+- Next: `interviewer/copilot.py`, so the harness can run the system. The commands below need it.
+- Claim checking (verified / contradicted) comes in milestone 2, with a local language model.
+
 ## How to run
 
 Needs Linux or WSL with Python 3.12 and git. From the repository root:
