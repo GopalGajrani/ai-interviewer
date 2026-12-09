@@ -457,7 +457,7 @@ def read_repo(repo, build_results):
 # Code the candidate did not write: copied libraries and build output.
 # A hit in here proves nothing about the candidate, so we never search it.
 VENDORED_DIRS = ("node_modules", "vendor", "third_party", "dist", "build",
-                 ".venv", "venv", "site-packages", "__pycache__")
+                 ".venv", "venv", "site-packages", "__pycache__", "coverage", "htmlcov")
 GENERATED_SUFFIXES = (".min.js", ".min.css", ".map", ".lock",
                       "package-lock.json", "yarn.lock", "pnpm-lock.yaml")
 

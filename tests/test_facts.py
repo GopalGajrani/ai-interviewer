@@ -337,6 +337,8 @@ class FindTerm(unittest.TestCase):
         self.assertTrue(is_vendored("package-lock.json"))
         self.assertFalse(is_vendored("src/build_graph.py"))   # a file named "build..." is fine
         self.assertFalse(is_vendored("src/vendor.py"))        # only a FOLDER named vendor counts
+        self.assertTrue(is_vendored("coverage/index.html"))   # JS test tool's report folder
+        self.assertTrue(is_vendored("htmlcov/app_py.html"))   # Python coverage report folder
 
 
 class SampleRules(unittest.TestCase):
