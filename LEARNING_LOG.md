@@ -57,6 +57,36 @@ wsl is needed as mentioned in documentation that it harness works well on linux 
 - Why does `start` get 10 minutes but every interview call only 20 s?
 6. you gotta look into repo and analyse it and prepare few questions and all which is heavy work
    - [Claude's explanation, not my words] Design decision — heavy prep, light loop: `start` does the slow work once (load model, read repos, check claims, plan questions) and stores it. Live calls only look things up + at most one short LLM call, because a real interviewer is waiting. "start = cooking, interview = serving."
+
+### 2026-12-07 to 09 — Day 2–3: facts.py (reading the resume and the repos)
+
+**My own answers (copied word for word from my quiz and interview practice):**
+- Why Python and not the LLM for finding projects/repos: "hallucinations and it's deterministic, same output every time"
+- Why match by link first: "because links are exact and names can differ"
+- Why a repo is removed from the free list once matched: "two different projects might map to same repo"
+- What git history tells us: "it reads git commit history to see if there are many commits over a time period or very few commits , because genuine projects involves trials and errors and thus many commits"
+- Risk of the 300 KB file-size limit: "some genuine files may be skipped"
+- Why `_git` returns None instead of crashing: "it returns None instead of failure so that whole interview is not interrupted because of it"
+- How line numbers stay correct: "we make sure they are correct because we have carried the method as in harness"
+- Commit-history signals: "one big commit suggest copy , while some honest who relly did just one big commit may get suspicious with this"
+- Why not give the LLM the whole repo: "i cant give the whole repo ,because of time limit , llm creating its own evidence and scope of the local model intiellighence"
+
+**[Claude's summary of the concepts, not my words — do not copy into RESEARCH/SOLUTION]**
+- Design decision — Python vs LLM: Python reads, selects and checks facts; the LLM only interprets the pieces Python gives it; Python makes final decisions (verdicts by rules).
+- Two kinds of Python checks: before the LLM (keyword search decides easy claims); after the LLM (a gate: cited lines must exist and must have been shown; conclusion must be allowed).
+- Missing ≠ contradicted: no keyword found → unverifiable. Contradicted needs evidence against the claim (e.g. README "not started", code doing something else).
+- Weaker evidence → weaker conclusion: a name-only repo match or a skipped file may give "unverifiable", never "contradicted".
+- Never drop silently: unreadable lines, skipped files and git failures are always recorded with a reason.
+- Deterministic ≠ correct: same input gives same output, but a bug repeats reliably; tests catch our own mistakes.
+- Git history is a hint, not proof: dates can be faked; honest people can upload in one commit.
+- Build = can the project be set up and its tests pass on a clean machine; run = does the program work once. A failed build is a question / job-fit point, never an authorship verdict.
+- Prompt injection: the LLM is not trained to resist it; protection is in code (Python detects it as evidence against the candidate, LLM sees repo text as data, verdict computed by Python).
+- Authorship can't be decided from code alone (copied code looks the same) → that is why the interview exists.
+- Commits vs push: each commit stays separate on GitHub; push only copies them.
+
+**My corrections (where I was wrong):**
+- Claim status words are verified / contradicted / unverifiable; Inconclusive is for the verdict.
+- Unique project names matter because the name is the project's ID in suggestions and the report (not about repos).
 ---
 
 ## Part B — Research notes (these become RESEARCH.md)
