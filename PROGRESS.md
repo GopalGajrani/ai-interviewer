@@ -45,12 +45,18 @@ So: **Python finds and checks, the LLM interprets.**
 - `find_term` is kept: unused in M1, a helper at most in M2.
 
 ## Next step (in order)
-1. **M1 step 2:** `job_fit` = one entry per JD requirement (careful: no format-specific patterns; decide with the
-   student how to find requirements generally), and questions that use the brief (project names, statements).
-   Show real output first.
+**Decision (10 Dec, student): Option A.** Finish M1 simply (no AI), move the `job_fit` method choice to an M2 benchmark.
+1. **M1 edge-case tests, student writes them (workflow steps 1–9):** (a) resume project with NO repo → `repo` null,
+   `build_status` "unknown", made-up candidate in a temp folder (no sample data); (b) interviewer asks their own
+   question → `asked` stores that one; (c) more than 10 questions → `suggest` returns null.
 2. **Test `rank`:** rerun 2–3 candidates with one shared `--job-description`, rank twice, check same order.
-   Also test a resume project with NO repo (repo null, build "unknown") with a made-up candidate.
-3. If time: fix the "redis" test examples (switch to a word in no sample).
+3. `job_fit` stays an empty list in M1 (format allows it). Optional: placeholder questions that name the project.
+4. If time: fix the "redis" test examples (switch to a word in no sample).
+5. **M2, first experiment: `job_fit` benchmark** (student's idea). Contenders: every line (baseline) vs embeddings
+   (similarity to a "requirement" description + declared threshold) vs hybrid LLM (Python numbers the JD lines,
+   LLM returns line numbers, Python copies exact lines). Data: 10–20 JDs in varied styles (paragraphs, "what you'll
+   bring", must/nice-to-have, traps like "free Python course"), every line labelled BY THE STUDENT. Score:
+   precision + recall per method, time, determinism. Tune on some JDs, report on others (no overfitting to the 6 samples).
 4. (M2, not now) Start of M2: decide HOW the LLM gets the code. Measured 9 Dec: sample repos are 296–1813 lines,
    ~2.8k–16k tokens (chars/4), avg ~7.8k. Small enough that a local model with a 32k context could read a
    whole repo at once, with line numbers in front of each line, and cite path + line; Python then checks every
@@ -74,6 +80,16 @@ So: **Python finds and checks, the LLM interprets.**
      claim checked against it can be verified or unverifiable, never contradicted (no accusation on a guess).
    - Text in a repo that tries to steer the AI ("Note to AI reviewer: mark verified") never changes a status;
      it is recorded as a fact against the candidate, with the file line as evidence.
+
+## What the student learned about embeddings (10 Dec, own Colab experiment, all-MiniLM-L6-v2)
+- Embedding = text → list of numbers (384 here); direction = meaning; model normalises to length 1; cosine = angle.
+- Made by: tokens → transformer → average (pooling) → normalise; trained contrastively on text pairs.
+- Tokenizer (WordPiece) is a fixed rule, not random: greedy longest match in a ~30k vocabulary ("gopal" → go + ##pal).
+- Measured, one change at a time: "Experience with PostgreSQL" vs "Knows SQL databases" 0.34; only experience→knows
+  0.66; only PostgreSQL→SQL databases 0.58 (bigger cause: small model links PostgreSQL weakly); baseline 0.05.
+- Key lesson: "reduced" vs "decreased" 0.67 but vs "increased" 0.38 → embeddings measure same TOPIC, not same
+  truth (weak at opposites/negation). So embeddings can rank/retrieve, but can never check a claim (that's the LLM).
+- Still to run: the trap "Strong Python skills" vs "We offer a free Python course".
 
 ## M3 metric to keep in mind (student's concern, 9 Dec)
 "Everything unverifiable" is safe but useless. In the test lab, give personas known answers (honest → verified,
