@@ -99,5 +99,23 @@ class InterviewTest(unittest.TestCase):
         self.assertIsNone(copilot.suggest()["question"])   # turn 11: nothing more to suggest
 
 
+class RankTest(unittest.TestCase):
+
+    def test_same_reports_in_any_order_give_same_ranking(self):
+        # PS rule: the same reports give the same ranking every time. rank() runs on a NEW
+        # object without start(), and must not depend on the order the reports arrive in.
+        report = {"verdict": "Inconclusive"}            # rank only needs the reports it is given
+        reports = [{"candidate": "cand_b", "report": report},
+                   {"candidate": "cand_a", "report": report},
+                   {"candidate": "cand_c", "report": report}]
+
+        first = MyCopilot().rank({"path": "unused"}, reports)
+        second = MyCopilot().rank({"path": "unused"}, list(reversed(reports)))
+
+        self.assertEqual(first, second)
+        ids = [entry["candidate"] for entry in first["ranking"]]
+        self.assertEqual(sorted(ids), ["cand_a", "cand_b", "cand_c"])   # each candidate exactly once
+
+
 if __name__ == "__main__":
     unittest.main()

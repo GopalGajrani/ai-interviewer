@@ -46,10 +46,11 @@ So: **Python finds and checks, the LLM interprets.**
 
 ## Next step (in order)
 **Decision (10 Dec, student): Option A.** Finish M1 simply (no AI), move the `job_fit` method choice to an M2 benchmark.
-1. **M1 edge-case tests, student writes them (workflow steps 1–9):** (a) resume project with NO repo → `repo` null,
-   `build_status` "unknown", made-up candidate in a temp folder (no sample data); (b) interviewer asks their own
-   question → `asked` stores that one; (c) more than 10 questions → `suggest` returns null.
-2. **Test `rank`:** rerun 2–3 candidates with one shared `--job-description`, rank twice, check same order.
+1. ✅ DONE 10 Dec: M1 edge-case tests in `tests/test_copilot.py` (no repo, interviewer's own question, 10-question
+   limit) and `rank` (harness: 3 candidates, shared JD, ranked twice → identical; unit test: any input order → same
+   ranking). Each test confirmed by a mutation check (break the code in memory, test must fail). 36 tests pass.
+   M1 is functionally complete.
+2. Before M2: student reviews M1 code they did not write (`copilot.py`) until they can explain it.
 3. `job_fit` stays an empty list in M1 (format allows it). Optional: placeholder questions that name the project.
 4. If time: fix the "redis" test examples (switch to a word in no sample).
 5. **M2, first experiment: `job_fit` benchmark** (student's idea). Contenders: every line (baseline) vs embeddings

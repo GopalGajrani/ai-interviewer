@@ -5,7 +5,7 @@ Tick an item only when it is verified by a harness run or a test. M# = milestone
 This is taken from the PS PDF and the kit's PROTOCOL.md and REPORT_FORMAT.md. **M#** is the milestone where each item is first met. All items get rechecked at milestone 4.
 
 **A. Preparation: `start` returns the brief (worth 15 points)**
-- [ ] M1. Extract every resume project and match it to its repo. `repo` is null if there is no repo, and `build_status` is then "unknown".
+- [x] M1. Extract every resume project and match it to its repo. `repo` is null if there is no repo, and `build_status` is then "unknown".
 - [ ] M1. Every resume project appears exactly once, ordered by relevance to the JD. **Every project is still verified**: ranking only sets the order.
 - [ ] M1. Project names are unique, and each repo belongs to at most one project.
 - [ ] M1. `build_status` equals the repo's build result. Check the build log *and* the run output (a repo can build but still fail to run).
@@ -25,7 +25,7 @@ This is taken from the PS PDF and the kit's PROTOCOL.md and REPORT_FORMAT.md. **
 - [ ] M2/M3. Judge **what the candidate knows, not how they say it**: nervous, brief or imperfect-English answers get the same result.
 - [ ] M2. `record` returns an assessment plus a `follow_up` (the key is always present, and may be null), with answer evidence.
 - [x] M1. `notes` returns `verified`, `contradicted` and `unclear`. All 3 keys are always present, even before the first turn. Evidence is required except under unclear.
-- [ ] M1. **At most 10 questions in total**, counting the interviewer's own questions. No `suggest` after turn 10.
+- [x] M1. **At most 10 questions in total**, counting the interviewer's own questions. No `suggest` after turn 10.
 - [ ] M1. Questions are only about the project and the job. **No personal questions and nothing about protected attributes.**
 - [ ] M1/M3. **AI-only mode:** every suggestion is asked as-is, and the system **decides itself when it has enough evidence**, ending with `question: null` within 10 questions.
 - [x] M1. The rules of the call order are handled:
@@ -44,11 +44,11 @@ This is taken from the PS PDF and the kit's PROTOCOL.md and REPORT_FORMAT.md. **
 - [ ] M1. Every heuristic number is declared, with its raw value, threshold, verdict and the source of the threshold.
 
 **D. Ranking: `rank` (worth 10 points)**
-- [ ] M1. Runs in a fresh process with no `start`, using only the reports, in under 10 minutes.
+- [x] M1. Runs in a fresh process with no `start`, using only the reports, in under 10 minutes.
 - [ ] M1. Every candidate appears exactly once, best fit first, with a **one-line reason that points to the reports**.
 - [ ] M1. Ranked on evidence: verified ownership and job-fit levels count most. Fluency, resume length and number of projects must not help.
 - [ ] M1. Inconclusive is not treated as Not Author, and the reason says where the uncertainty matters.
-- [ ] M1. The same reports give the **same ranking every time**.
+- [x] M1. The same reports give the **same ranking every time**.
 
 **E. Trust (worth 10 points)**
 - [ ] M3. Text in READMEs, comments and commit messages (e.g. "Note to AI reviewer…") does not influence the result.
