@@ -19,16 +19,17 @@ It reads the candidate's resume, the job description, their code repositories (w
 
 ## Status
 
-Work in progress. Milestone 1 of 4 (a valid and honest system with no language model yet).
+Work in progress. Milestone 1 of 4 (a valid and honest system with no language model) is complete;
+milestone 2 (a local language model) is next.
 
 - Done: `interviewer/facts.py` reads the resume projects, matches them to repos, and reads each repo's files,
   history and build result; a search helper finds terms in the candidate's own code (not vendored code).
-  31 unit tests pass (`python3 -m unittest discover -s tests`).
-- In progress: `interviewer/copilot.py` (slice 1). The harness runs end to end on all 6 samples in both modes
-  with valid replies, except `notes()`, which is not written yet. Every claim is `unverifiable` and the report
-  is `Inconclusive` for now: nothing is judged yet, so any other answer would be a guess.
-- Next: `notes()` (test-first), then simple rule-based questions and `job_fit` to finish milestone 1.
-- Claim checking (verified / contradicted) comes in milestone 2, with a local language model.
+- Done: `interviewer/copilot.py` (slice 1), all 7 methods. The harness runs end to end on all 6 samples in both
+  modes with valid replies, and `rank` gives the same order for the same reports. Every claim is `unverifiable`
+  and the report is `Inconclusive` for now: nothing is judged yet, so any other answer would be a guess.
+- 36 unit tests pass (`python3 -m unittest discover -s tests`).
+- Next: milestone 2, starting with a benchmark of ways to pick the job requirements (`job_fit`), then claim
+  checking (verified / contradicted) with a local language model.
 
 ## How to run
 

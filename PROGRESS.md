@@ -10,8 +10,14 @@ Updated at the end of every session with `/wrap`. A new session starts by readin
 - M4 Explained & shipped ............ 24–29 Dec
 
 ## Current status
-- Milestone: **M1, step 1 (`copilot.py` slice 1) done**. Overall ~32%. Next: M1 step 2 (questions from the brief, `job_fit`).
-  M1 is tight: simple questions/report must be done by 12 Dec.
+- Milestone: **M1 complete; `copilot.py` code review done (12 Dec)**. Overall ~35%. Next: start of M2 (`job_fit` benchmark).
+- 12 Dec (review session, no code changes): walked through `facts.py` (3 parts, real output on candidate_01) and all
+  of `copilot.py` (start → suggest/asked/record → report → rank) line by line. Student now understands: why
+  all-unverifiable is safe (needs no evidence, can't accuse); why embeddings can't verify claims (topic ≠ truth,
+  finder not judge); what M1 is for (valid run, citation checker for M2, fallback, baseline = "walking skeleton");
+  `self.turns` keeps empty answers but the reply drops evidence it can't prove; `rank` runs on a new
+  object/process and only sees the reports, which the harness saves to `report.json` (runner.py:177) and reads
+  back (runner.py:443) → anything rank needs must be IN the report (statelessness).
 - Pipeline: ✅ read resume → ✅ read code → ⏸ check claims (moved to M2, see plan change) → ✅ connect to harness (`copilot.py`) → ⬜ questions → ⬜ judge answers → ⬜ report
 - GitHub: private repo `GopalGajrani/ai-interviewer`, branch `main`. Last pushed commit `f26d739`.
 - `interviewer/copilot.py` slice 1 (9 Dec, 2nd session): all 7 methods. `start` loops over RESUME projects (not repos, unlike the
@@ -50,7 +56,9 @@ So: **Python finds and checks, the LLM interprets.**
    limit) and `rank` (harness: 3 candidates, shared JD, ranked twice → identical; unit test: any input order → same
    ranking). Each test confirmed by a mutation check (break the code in memory, test must fail). 36 tests pass.
    M1 is functionally complete.
-2. Before M2: student reviews M1 code they did not write (`copilot.py`) until they can explain it.
+2. ✅ DONE 12 Dec: `copilot.py` reviewed. Still open (optional, ~30–40 min): level-3 (line-by-line) review of the
+   5 `facts.py` functions that carry rules: `match_repos`, `_git`, `split_lines`, `read_files`, `parse_resume_projects`.
+   Other helpers: knowing each in one line is enough.
 3. `job_fit` stays an empty list in M1 (format allows it). Optional: placeholder questions that name the project.
 4. If time: fix the "redis" test examples (switch to a word in no sample).
 5. **M2, first experiment: `job_fit` benchmark** (student's idea). Contenders: every line (baseline) vs embeddings
@@ -140,3 +148,6 @@ switch to a word in no sample to make "nothing depends on the samples" easy to p
 - 2026-12-09 (2nd session): `copilot.py` slice 1 written; harness runs end to end (12/12 valid + 0-turn run). Explained build status,
   evidence items, claims vs statements, heuristics, modes. Student wrote `notes()` test-first (red → green).
   Committed `f26d739` and pushed. Student noted statements are generic (same 2 per repo) → richer in M2.
+- 2026-12-10: M1 edge-case and `rank` tests (36 pass, mutation-checked); new working mode (student builds, Claude coaches).
+- 2026-12-12: Code review session: quick `facts.py` tour + full `copilot.py` walkthrough with real output; how the harness
+  saves reports and why `rank` is stateless. No code changes. README status updated (M1 complete).
