@@ -23,6 +23,20 @@ Solo project. The student is new to LLM apps, multi-file projects and hackathons
 - Judge content, not fluency/English. Redact name, gender, college, location before any LLM call.
 - Same inputs → same suggestions, report and ranking (temperature 0, deterministic ordering, caching).
 
+## AI Engineering Principles
+- Never use an LLM by default.
+- Treat LLMs as specialized computational components, not general-purpose replacements for software logic.
+- Prefer deterministic algorithms for deterministic problems.
+- Evaluate classical ML, statistical methods, embeddings and specialized neural networks before selecting an LLM.
+- Use the smallest model that satisfies the task's requirements.
+- Minimize unnecessary inference calls, token consumption and latency.
+- Keep individual components modular and independently testable.
+- Evaluate AI components using measurable metrics rather than subjective impressions.
+- Never claim an approach is better without explaining the relevant trade-offs or providing supporting evidence.
+- Before introducing a new AI model, explain why it is necessary, what alternatives exist and why those alternatives are insufficient.
+- Discuss significant architectural decisions with me before implementation.
+- Avoid overengineering. Additional complexity must provide a measurable benefit.
+
 ## Layout
 - `harness/`, `schemas/`, `candidates/`, `ranking/`, `examples/` — organizers' starter kit, **do not modify**.
 - `kit_docs/` — organizers' docs: PROTOCOL.md (7 methods, call order), REPORT_FORMAT.md (reply fields, evidence rules), SAMPLES.md, REFERENCE.md.
