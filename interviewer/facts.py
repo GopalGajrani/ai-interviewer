@@ -23,8 +23,10 @@ Tests: tests/test_facts.py
 
 import os
 import re                              # "re" = regular expressions: patterns for searching text
+import statistics                      # median of the gaps between commits
 import subprocess                      # runs other programs (here: git) from Python
 from dataclasses import dataclass, field
+from datetime import datetime
 
 # ---------------------------------------------------------------------------
 # Text patterns (regular expressions).
@@ -448,6 +450,42 @@ def read_repo(repo, build_results):
         name=repo["name"], files=files, skipped=skipped, commits=commits,
         build=read_build(build), problems=problems + history_problems,
     )
+
+
+def history_signals(commits):
+    """Raw numbers about a commit history (commits oldest first, as read_commits gives them).
+
+    Only numbers, no meaning: there are NO thresholds and NO verdicts here.
+    Deciding what these numbers say about ownership is a separate step (rules.py).
+    Author names are never returned, only how many different authors there are,
+    because a name is personal data and must not reach an LLM prompt or a reply.
+
+    Example: 3 commits adding 90, 5 and 5 lines over two days ->
+        largest_commit_share = 0.9, first_commit_share = 0.9, active_days = 2, ...
+    Dates keep the commit's own time zone for "which calendar day";
+    gaps and span are measured on the real instants (time zones taken into account).
+    """
+    count = len(commits)
+    if count == 0:
+        return {"commit_count": 0, "author_count": 0, "first_date": None, "last_date": None,
+                "span_days": None, "active_days": 0, "largest_commit_share": None,
+                "first_commit_share": None, "median_gap_hours": None}
+
+    moments = sorted(datetime.fromisoformat(c.date) for c in commits)  # real instants
+    total_added = sum(c.added for c in commits)
+    share = lambda lines: round(lines / total_added, 3) if total_added else 0.0
+    gaps = [(b - a).total_seconds() / 3600 for a, b in zip(moments, moments[1:])]
+    return {
+        "commit_count": count,
+        "author_count": len({c.author for c in commits}),
+        "first_date": moments[0].date().isoformat(),
+        "last_date": moments[-1].date().isoformat(),
+        "span_days": round((moments[-1] - moments[0]).total_seconds() / 86400, 3),
+        "active_days": len({datetime.fromisoformat(c.date).date() for c in commits}),
+        "largest_commit_share": share(max(c.added for c in commits)),
+        "first_commit_share": share(commits[0].added),
+        "median_gap_hours": round(statistics.median(gaps), 3) if gaps else None,
+    }
 
 
 # ---------------------------------------------------------------------------

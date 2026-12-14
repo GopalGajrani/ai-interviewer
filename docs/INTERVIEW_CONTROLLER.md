@@ -91,8 +91,10 @@ justified from the PS, with no numeric weights:
 |---|---|---|
 | **A** | change a project's ownership verdict, or resolve a verified contradiction (fairness probe) | Verdicts carry the false-accusation cost, and ranking uses verified ownership most |
 | **B** | turn an area or a relevant requirement from **no evidence (null) into a level** | Null = we know nothing; ranking uses job-fit levels |
-| **C** | raise an already-supported level, or add a new competency to a known level | Refinement |
-| none | only repeat a competency already shown | Redundant → never asked |
+| **C** | raise an already-supported level, including a deeper question on a topic already shown (14 Dec) | Refinement: the report keeps one level per area, so a deeper answer changes it like a new topic would |
+| none | same or lower level than the area has reached, or a topic that already **failed** at that depth | Can't change the report → never asked (no endless drilling) |
+
+**Depth vs breadth (14 Dec, student + independent review):** no extra rule needed. Select takes A before B before C, so deeper questions on known topics only come once nothing important is left.
 
 So a minor ownership improvement (adding corroboration to an already-supported verdict) falls into **C**, below a
 completely untested competency (**B**). No rigid area order (your point 6).
@@ -106,7 +108,7 @@ def impact(slot, st):                       # which reported decisions could thi
     elif "ownership" in slot.areas and p.ownership == "unresolved" and slot.level >= 2:
         out.append(("ownership", slot.project, "A"))
     for a in slot.areas - {"ownership"}:
-        if slot.competency in st.area[a].demonstrated: continue          # already shown → no value
+        if failed_before(slot.competency, a, slot.level, st): continue  # gap at this depth or below → no drilling
         if st.area[a].highest_supported is None: out.append((a, None, "B"))
         elif slot.level > st.area[a].highest_supported: out.append((a, None, "C"))
     for r in slot.requirements:
@@ -118,6 +120,8 @@ def select(st):
     if remaining == 0: return stop("budget_exhausted")
     cands = [(s, impact(s, st)) for s in st.open_slots()]
     cands = [(s, imp) for s, imp in cands if imp]                       # drop useless slots
+    if st.all_decisions_settled() and all(t == "C" for _, i in cands for *_, t in i):
+        return stop("sufficient")   # 14 Dec review: only refinements left → AI-only stops; copilot may continue (D3)
     if not cands:
         return stop("sufficient" if st.all_decisions_settled() else "no_productive_question")
 

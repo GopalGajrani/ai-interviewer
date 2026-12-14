@@ -14,9 +14,10 @@ import subprocess
 import tempfile
 import unittest
 
-from interviewer.facts import (MAX_FILE_BYTES, RepoFacts, code_evidence, find_term,
-                               is_vendored, match_repos, parse_resume_projects,
-                               read_build, read_repo, read_text, split_lines)
+from interviewer.facts import (MAX_FILE_BYTES, Commit, RepoFacts, code_evidence, find_term,
+                               history_signals, is_vendored, match_repos,
+                               parse_resume_projects, read_build, read_repo, read_text,
+                               split_lines)
 
 
 def names(projects):
@@ -339,6 +340,85 @@ class FindTerm(unittest.TestCase):
         self.assertFalse(is_vendored("src/vendor.py"))        # only a FOLDER named vendor counts
         self.assertTrue(is_vendored("coverage/index.html"))   # JS test tool's report folder
         self.assertTrue(is_vendored("htmlcov/app_py.html"))   # Python coverage report folder
+
+
+def commit(date, added, author="Dev A"):
+    """A made-up commit: only date, size and author matter for history_signals."""
+    return Commit(id="0" * 40, author=author, date=date, message="m",
+                  files=1, added=added, removed=0)
+
+
+class HistorySignals(unittest.TestCase):
+    """Raw numbers about a history (no thresholds, no verdicts)."""
+
+    def test_normal_history(self):
+        s = history_signals([
+            commit("2026-01-01T10:00:00+00:00", 90),
+            commit("2026-01-01T12:00:00+00:00", 5),
+            commit("2026-01-03T10:00:00+00:00", 5),
+        ])
+        self.assertEqual(s, {
+            "commit_count": 3, "author_count": 1,
+            "first_date": "2026-01-01", "last_date": "2026-01-03",
+            "span_days": 2.0, "active_days": 2,
+            "largest_commit_share": 0.9, "first_commit_share": 0.9,
+            "median_gap_hours": 24.0,                    # gaps: 2 h and 46 h
+        })
+
+    def test_shares_differ_and_are_rounded(self):
+        s = history_signals([commit("2026-01-01T10:00:00+00:00", 1),
+                             commit("2026-01-02T10:00:00+00:00", 2)])
+        self.assertEqual((s["largest_commit_share"], s["first_commit_share"]), (0.667, 0.333))
+
+    def test_median_gap_is_not_the_mean(self):
+        # gaps 1 h, 1 h, 10 h: median 1 h (the mean would be 4 h)
+        s = history_signals([commit("2026-01-01T00:00:00+00:00", 1),
+                             commit("2026-01-01T01:00:00+00:00", 1),
+                             commit("2026-01-01T02:00:00+00:00", 1),
+                             commit("2026-01-01T12:00:00+00:00", 1)])
+        self.assertEqual(s["median_gap_hours"], 1.0)
+
+    def test_single_commit(self):
+        s = history_signals([commit("2026-01-01T10:00:00+00:00", 40)])
+        self.assertEqual((s["commit_count"], s["span_days"], s["active_days"]), (1, 0.0, 1))
+        self.assertEqual((s["largest_commit_share"], s["first_commit_share"]), (1.0, 1.0))
+        self.assertIsNone(s["median_gap_hours"])
+
+    def test_empty_history(self):
+        s = history_signals([])
+        self.assertEqual((s["commit_count"], s["author_count"], s["active_days"]), (0, 0, 0))
+        for key in ("first_date", "last_date", "span_days", "median_gap_hours",
+                    "largest_commit_share", "first_commit_share"):
+            self.assertIsNone(s[key], key)
+
+    def test_zero_lines_added(self):
+        s = history_signals([commit("2026-01-01T10:00:00+00:00", 0),
+                             commit("2026-01-02T10:00:00+00:00", 0)])
+        self.assertEqual((s["largest_commit_share"], s["first_commit_share"]), (0.0, 0.0))
+
+    def test_two_authors_counted_never_named(self):
+        s = history_signals([commit("2026-01-01T10:00:00+00:00", 5, author="Asha Verma"),
+                             commit("2026-01-02T10:00:00+00:00", 5, author="Ravi Kumar")])
+        self.assertEqual(s["author_count"], 2)
+        text = json.dumps(s)
+        self.assertNotIn("Asha", text)
+        self.assertNotIn("Ravi", text)
+
+    def test_time_zone_offsets(self):
+        # 23:30 in India is 18:00 UTC: 1 real hour after a 17:00 UTC commit,
+        # and still on the same calendar day the author saw (16 June).
+        s = history_signals([commit("2026-06-16T17:00:00+00:00", 5),
+                             commit("2026-06-16T23:30:00+05:30", 5),
+                             commit("2026-06-17T10:52:14+05:30", 5)])
+        self.assertEqual((s["first_date"], s["last_date"]), ("2026-06-16", "2026-06-17"))
+        self.assertEqual(s["active_days"], 2)
+        # In UTC: 17:00, 18:00, then 05:22:14 next day -> gaps 1 h and 11 h 22 m 14 s.
+        self.assertEqual(s["median_gap_hours"], 6.185)    # (1 + 11.371) / 2
+        self.assertEqual(s["span_days"], 0.515)           # 12.371 h / 24
+
+    def test_same_input_same_output(self):
+        history = [commit("2026-01-01T10:00:00+00:00", 3), commit("2026-01-05T09:00:00+00:00", 7)]
+        self.assertEqual(history_signals(history), history_signals(list(history)))
 
 
 class SampleRules(unittest.TestCase):

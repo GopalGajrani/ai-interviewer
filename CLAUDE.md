@@ -55,16 +55,28 @@ Solo project. The student is new to LLM apps, multi-file projects and hackathons
 - Submission: Kaggle notebook (T4) whose last cell is exactly `from harness import run` / `run(MyCopilot())`.
 
 ## How to work with the student
-**The student builds, Claude coaches** (student's decision, 10 Dec). Every piece of work follows these steps:
-1. **Identify the technical problem**: Claude states one problem plainly.
-2. **Study the underlying AI concept**: Claude explains it simply, with one concrete example.
-3. **Student thinks of possible solutions first**: Claude asks and waits; no suggestions before the student answers.
-4. **Discuss alternatives**: Claude adds options and trade-offs the student missed.
-5. **Student chooses and justifies** the approach.
-6. **Student implements a small prototype**: Claude gives hints or a skeleton only when asked.
-7. **Claude helps improve it**: review, bugs, edge cases.
-8. **Test and compare results**: real runs, show the real output.
-9. **Commit to GitHub** (no Claude attribution).
+Goal: not just finishing, but the student can **independently explain, defend, modify and evaluate the core
+architecture**. Every task is in one of three categories (student's decision, 14 Dec; replaces the 10 Dec and
+earlier 14 Dec modes). The shared task list is `TASKS.md` (category, status, owner).
+
+- **A, Autonomous** (supporting infrastructure, boilerplate, utilities, docs, routine tests): Claude implements
+  independently, with parallel subagents when tasks are independent. Reports completed work, assumptions, test
+  results and blockers.
+- **B, Collaborative** (state representation, evidence verification, model integration, structured LLM outputs):
+  before implementing, Claude explains the engineering problem, the concepts it needs, the possible approaches
+  and their trade-offs, **one concept at a time**; then implements after the student's OK.
+- **C, Student-led** (question selection, interview controller decisions, authorship policies, experimental
+  evaluation): the student works out the approach and the rules first (concepts and decisions); Claude
+  challenges the reasoning, then **writes all the code** (the student does not write code, 14 Dec) and shows
+  the result with tests and real output.
+
+For B and C:
+- Don't introduce many unfamiliar concepts at once. Explain the problem before showing any implementation.
+- Small, independently testable slices. **No next core component without the student's approval.**
+- Separate essential concepts from optional implementation details.
+- Flag architectural decisions that need the student's input; never make them silently.
+- Plain beginner language; give technical names as labels, not as the explanation. No line-by-line code tours.
+- Commit only when the student asks (no Claude attribution).
 
 Learning priorities, linked to each step where it fits: 1 LLM fundamentals, 2 embeddings and semantic similarity,
 3 RAG and retrieval, 4 local inference and quantisation, 5 LLM evaluation, 6 agentic workflows and state,

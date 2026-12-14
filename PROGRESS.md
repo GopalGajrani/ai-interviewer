@@ -51,6 +51,21 @@ So: **Python finds and checks, the LLM interprets.**
 - `find_term` is kept: unused in M1, a helper at most in M2.
 
 ## Next step (in order)
+**RESUME HERE (written 14 Dec evening).** The student has done NOTHING on the tasks below yet: when they say
+"continue", start at step 1 and don't assume they have read, reviewed or decided anything. Full list: `TASKS.md`.
+1. ✅ **B1** accepted as a draft (14 Dec): trim/extend `state.py` during C1.
+2. ✅ **R1** decided 14 Dec: plain rules (NER only if M3 measures leaks). A4 being built.
+3. **C1:** ✅ `impact()` done (controller.py). Next: `select()`, then feasibility guard, then stop reasons.
+   The student reasons out the rules; Claude writes the code (C mode changed 14 Dec).
+4. **Student's learning focus (14 Dec): B3 (local model), B6 (retrieval/embeddings), B2+B5 (checking + judging).**
+   Next AI piece = **B3**. Rhythm per piece: teach ONE concept from zero → Colab experiment (explain why first)
+   → student decides from the numbers → Claude writes all code and tests → short quiz. One idea per message.
+   Flag the learning topic BEFORE any task starts (redact.py was built without flagging AI safety).
+   `select()` (C1 piece 2) can be done quickly in between.
+Uncommitted: CLAUDE.md, TASKS.md, state.py + test_state.py (B1), facts.py + test_facts.py (A2), chunks.py +
+test_chunks.py (A3), eval/run_samples.py (A1). 77 tests pass. Commit 17f3cd2 is not pushed yet.
+
+Older items (M1, kept for reference):
 **Decision (10 Dec, student): Option A.** Finish M1 simply (no AI), move the `job_fit` method choice to an M2 benchmark.
 1. ✅ DONE 10 Dec: M1 edge-case tests in `tests/test_copilot.py` (no repo, interviewer's own question, 10-question
    limit) and `rank` (harness: 3 candidates, shared JD, ranked twice → identical; unit test: any input order → same
