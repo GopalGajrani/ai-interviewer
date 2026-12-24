@@ -25,11 +25,13 @@ milestone 2 (a local language model) is next.
 - Done: `interviewer/facts.py` reads the resume projects, matches them to repos, and reads each repo's files,
   history and build result; a search helper finds terms in the candidate's own code (not vendored code).
 - Done: `interviewer/copilot.py` (slice 1), all 7 methods. The harness runs end to end on all 6 samples in both
-  modes with valid replies, and `rank` gives the same order for the same reports. Every claim is `unverifiable`
+  modes with valid replies, and `rank` gives the same order for the same reports. Without a model, every claim is `unverifiable`
   and the report is `Inconclusive` for now: nothing is judged yet, so any other answer would be a guess.
-- 36 unit tests pass (`python3 -m unittest discover -s tests`).
-- Next: milestone 2, starting with a benchmark of ways to pick the job requirements (`job_fit`), then claim
-  checking (verified / contradicted) with a local language model.
+- 175 unit tests pass (`python3 -m unittest discover -s tests`).
+- Every evidence object is checked before a reply leaves the system (`checks.py`).
+- Claim checking with a local language model (`interviewer/claims.py`) is connected; its first GPU run inside the interviewer
+  is still to come. On 35 held-out claims the method scored 27/35 with 0 of 22 false accusations; a keyword baseline scored 14/35
+  (labels suggested by an AI, then checked by the author).
 
 ## How to run
 
@@ -60,11 +62,12 @@ The final submission is a Kaggle notebook (T4 GPU) whose last cell is `run(MyCop
 | --- | --- |
 | `interviewer/` | Our system (in progress). `facts.py`: finds resume projects, matches them to repos, and reads each repo (files, commit history, build result) |
 | `tests/` | Unit tests for our system |
-| `eval/` | Our test lab: synthetic candidates and metrics (planned) |
+| `eval/` | Our test lab: claim-checking benchmark, sample runner; synthetic candidates planned |
+| `submission/` | The Kaggle notebook and the script that packs its files |
 | `docs/` | Short architecture notes |
 | `harness/`, `schemas/`, `candidates/`, `ranking/`, `examples/`, `kit_docs/` | Organizers' starter kit, unchanged |
 
 ## Credits
 
 - Starter kit (harness, schemas, sample candidates): IICPC Winter AI Hackathon '26 organizers.
-- Libraries and models: none yet. Every library and model will be listed here with its pinned version.
+- Used in the benchmark: llama-cpp-python 0.3.25; Qwen3.5 4B and 9B (Apache-2.0), 4-bit GGUF files by unsloth. Exact revisions and checksums are in the notebooks.

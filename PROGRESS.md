@@ -51,7 +51,102 @@ So: **Python finds and checks, the LLM interprets.**
 - `find_term` is kept: unused in M1, a helper at most in M2.
 
 ## Next step (in order)
-**RESUME HERE (written 14 Dec evening).** The student has done NOTHING on the tasks below yet: when they say
+**START HERE (updated 24 Dec, evening).**
+1. DONE: test set scored ONCE with frozen v5 (35 claims, `scratch/results_final`). Student predicted 28-30 for the 4B.
+   | System | False accusations | Wrongly verified | Too cautious | Accuracy (95% interval) |
+   |---|---|---|---|---|
+   | keyword | 0/22 | 16/20 | 5/28 | 14/35 = 40% (26-56%) |
+   | 4B v5 (main) | 0/22 | 6/20 | 2/28 | 27/35 = 77% (61-88%) |
+   | 9B v5 | 2/22 | 5/20 | 2/28 | 26/35 = 74% (58-86%) |
+   These claims are now USED: any later change needs new claims for a fair score. Labels: AI-suggested, checked by the student.
+   4B errors: q03 q12 q13 q15 q43 q44 q45 q55. Main pattern (q12 q13 q15 q43 q44 q45): the code does what the claim says, but WHO made
+   it is not shown (group project, tutorial code). The model is not shown git history or the README.
+   Label doubt, told to the student, NOT changed: q43 and q44 are labelled contradicted on comments/metadata only, which their own rule
+   calls unverifiable. With that change the 4B would have q43 right (28/35). Report 27/35.
+2. DONE: `brain.py` GPU check, 3 prompts per model, output identical every time. Total 53.1 s -> 26.9 s (4B, 2.0x), 75.9 s -> 50.2 s (9B, 1.5x).
+   A 3 s limit stopped after 3.2 s.
+3. BUILT, not run on a GPU yet: `interviewer/claims.py` (B7), connected in `copilot.start`. Same prompt, format and shown files as v5
+   (a test fails if they drift). One call per repo, 420 s for all claims together. Unverifiable without asking the model: no repo, name-only
+   match, git problem, repo read only in part. Who committed is a separate brief statement (counts only, no judgement).
+   Python test counting was left OUT: it changes the frozen prompt, needs patterns per test framework, and the 4B did not miscount.
+   Known limit: a repo over ~31k tokens is "too long", so all its claims are unverifiable. Needs code search (B6) and a student decision.
+   Submission notebook now uses the 4B. GPU test: `eval/interviewer_run.ipynb` + `scratch/ai_interviewer.zip` -> `results_interviewer.zip`.
+   Then compare set A of claims.csv with the v5 results (should be the same statuses) and read the `start` times.
+4. Student decides the `select()` rules: 10 questions, one claim in project A looks false, project B is untouched. What first, when to switch?
+
+Still open: nothing since 14 Dec is committed; the student's hand exercise (`is_documentation` and `license.py`); who wrote the label
+notes; the student's own daily 3-line notes. Submission 29 Dec.
+
+**RESUME HERE (22 Dec).** M2 is behind plan (was due 18 Dec); submission is 29 Dec. Student wants nothing cut, and
+CV-worthy measured numbers. Kaggle phone verification done; student understands quantisation and the memory sum.
+**Rule change (student's decision, 22 Dec): when a claim may be called false.** A false accusation is worse than
+"unverifiable". Replaces the older rule that a README "not started" line is enough for `contradicted`.
+- `verified`: code proves every part. `contradicted`: code itself conflicts with at least one part (cite it).
+- `unverifiable`: everything else, including when a README, to-do or comment is the only evidence, or the claim is
+  about something outside the repo or a number it does not measure, and no other part conflicts with code.
+- A README may suggest a question, but alone never proves a claim true or false. Don't overuse `unverifiable`.
+- Enforced twice: SYSTEM prompt in `bench.py`, and `decide()`: a verdict whose real citations are all documentation
+  (.md, .rst, or README/LICENSE/CHANGELOG with any extension) becomes unverifiable. Other .txt files are evidence.
+  Known gaps: comments inside code files, and answers that cite a README plus an irrelevant code line.
+
+**Tuning and test sets.** `eval/claim_bench/tuning_ids.txt` freezes the tuning claims; all others are the test set.
+Never show the student the models' answers for test claims before they are labelled (`score.py --test` stays locked).
+After the test set is scored, the prompt must not change. Both sets share some repos, so say so when reporting.
+Labels were AI-assisted and are still being checked by the student: say so with every result.
+
+1. Prompt v1 run done on Kaggle (answers in `scratch/results`): median call 37 s (4B) / 46 s (9B), 5.2 / 7.4 GB,
+   0 invented citations. Strict JSON makes writing 3.3x (4B) / 2.2x (9B) slower: needs a fix for the 20 s limit.
+   On these old answers the documentation check helped 0 tuning answers and hurt 2 (4B: q33, q34).
+2. Prompt v2 run done 23 Dec (answers in `scratch/results_v2`, prompt id d6e09caa). Tuning set, citation check only: both
+   models 25/27, 1/19 false accusations (q35), 1/10 wrongly verified (q50), 0 too cautious. v2 fixed the 9B's
+   missing citations (3 claims recovered), but its q35 accusation now passes the check. 4B statuses did not change.
+   Documentation check: helped 0, hurt 2 (4B q33, q34 cite only the README). It does not catch q35 (README + a test file).
+   So the prompt rule about READMEs is not followed reliably.
+   **Next: ablation on the tuning claims only (student's decision, 23 Dec).** `bench.py --version v3|v4 --tuning`:
+   v3 = documentation files hidden from the model; v4 = v3 + for `contradicted` it must fill in what the claim says and
+   what the code does instead (either one empty -> unverifiable) + one full-sentence reason (min 60 characters).
+   Built, 140 tests pass, rehearsed with a fake model, not run on a GPU yet. Student: update the Kaggle dataset, import the
+   new notebook, Save & Run All, save as `scratch/results_v3v4.zip`.
+   **v4 result (23 Dec, `scratch/results_v4`; the old notebook was used, so it ran v4 on all 62 claims and v3 is still missing).**
+   Tuning set, all checks: 4B 24/27, 0/19 false accusations, 2/25 too cautious; 9B 25/27, 1/19, 0/25. Both 1/10 wrongly
+   verified (q50). q35 is fixed in both models. New problems: 4B left the conflict boxes empty on two correct
+   accusations (q21, q41), so our check rejected them (without it: 26/27, 0/19); 9B says the code has p50 but no median
+   (q42, false accusation). Reads ~10% fewer tokens; total call time 27% (4B) / 17% (9B) lower than v2.
+   v3 not run, so we cannot say which change fixed q35. Do not add a "p50 = median" hint: that would leak an answer.
+   Test-set answers for v4 exist in that folder: not scored, not shown.
+   **v5 built (23 Dec, 153 tests pass, not run on a GPU yet):** as v4, but the output format has two shapes, so a contradicted
+   answer cannot skip the conflict boxes and other answers do not have them. `bench.py run` now requires `--version`, so an old
+   notebook stops instead of silently running the newest version. Student: new dataset version + import the new
+   notebook (runs v3 and v5 on the tuning claims), save as `scratch/results_v3v5.zip`. Watch for invented conflicts.
+   **`interviewer/brain.py` built (23 Dec), not run on a GPU and not connected to `copilot.py` yet.** `Brain.ask()` returns a dict or None,
+   never raises, has a time limit (checked every 512 tokens read and every token written) and keeps replies in memory. It has its own
+   writing loop: tests the format rules on the most likely token first (should be faster with identical output). GPU check:
+   now part of `eval/final_run.ipynb`. Next: real claim checker (B7) = brain + winning prompt + checks.py.
+   **v3/v5 result (24 Dec, `scratch/results_v3v5`), tuning set, all checks:**
+   v3: both 25/27, 1/19 false accusations (4B q39, whose reason says the claim is true but whose status says contradicted; 9B q35).
+   v5: both 26/27, 0/19 false accusations, 0/25 too cautious, 1/10 wrongly verified (q50), 0 invented citations.
+   Total for the 12 tuning calls: v2 334 s / 393 s -> v5 238 s / 315 s (4B / 9B).
+   Findings: hiding the README fixed q35 for the 4B; the 9B needed the named-conflict rule. The README was NOT the cause of the 9B's q42
+   mistake (right in v3, wrong in v4, right in v5). Differences are 1-2 claims: not statistically meaningful.
+   **DECIDED by the student (24 Dec, before any test score): v5 is frozen; the 4B is the main model (ties with the 9B on tuning, faster, less
+   memory); both are reported.** Next run: `eval/final_run.ipynb` = test claims once with v5 + `brain.py` speed check. Student saves
+   `results_final.zip` in `scratch`. Then score with `--test`, once. The prompt must not change afterwards.
+   Where the time goes (v5, 12 calls): writing 73% (4B) / 69% (9B). Savings to check: faster writing loop; one call per repo (the
+   benchmark reads each repo twice, half of all tokens read). JSON is required for our replies to the harness, not inside the model;
+   we use it there because its format can be enforced and checked.
+   Only if v3/v5 are not enough: ask the model a second time about each accusation (costs time).
+   The student opened a results JSON on 23 Dec, after checking the labels: later changes to test labels must be based on
+   code and declared.
+3. Test-set labels: AI suggested, student says all checked by hand (23 Dec). Notes are in for all 62 claims (every cited file and line
+   exists, checked 24 Dec). Do not score `--test` until the prompt is frozen. Score it once.
+   Built meanwhile (23 Dec, independent of the results): `interviewer/checks.py` (evidence gate, wired into `copilot.py`) and the
+   submission notebook `submission/ai_interviewer.ipynb` (zip: `python3 submission/pack.py`). 150 tests passed; 6 candidates x
+   2 modes x 2 passes valid and identical. Next: student's rules for `select()` (first question asked 23 Dec), `brain.py`.
+4. Do NOT choose between 4B and 9B yet: the difference is too small. Then build `brain.py`.
+4. Grow the claim set towards ~100, with claims from repos other than the 6 samples.
+Older plan below (14 Dec).
+
+**Written 14 Dec evening.** The student has done NOTHING on the tasks below yet: when they say
 "continue", start at step 1 and don't assume they have read, reviewed or decided anything. Full list: `TASKS.md`.
 1. ✅ **B1** accepted as a draft (14 Dec): trim/extend `state.py` during C1.
 2. ✅ **R1** decided 14 Dec: plain rules (NER only if M3 measures leaks). A4 being built.
@@ -127,7 +222,7 @@ asserting them (the student distrusts unshown claims, rightly: checks found real
 test → red → code → green loop themselves for one change per session.
 
 ## Open questions / decisions
-- Kaggle account + phone verification (free T4) — student to set up.
+- ✅ Kaggle account + phone verification (22 Dec).
 - Laptop seems to have an NVIDIA GPU — check in M2 for local model tests.
 - Known weakness to revisit in M2: a resume with no projects heading misses projects without a link.
 - Optional: add `ruff` as a pinned dev tool for formatting/linting (student's choice, low priority).

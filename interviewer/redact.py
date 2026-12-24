@@ -38,7 +38,10 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
-from interviewer.facts import _is_heading
+try:                                    # run from the repo root (our tests)
+    from interviewer.facts import _is_heading
+except ImportError:                     # loaded by the harness
+    from facts import _is_heading
 
 MIN_PART = 3   # name parts shorter than this ("Al", "K.") are too risky to replace everywhere
 
@@ -137,6 +140,11 @@ def _name_terms(name):
         if len(part) >= MIN_PART:
             terms.append(Term(part, "NAME"))
     return terms
+
+
+def resume_name(resume_text):
+    """The name at the top of the resume, or None."""
+    return _name_from_resume(resume_text.splitlines())
 
 
 def _name_from_resume(lines):

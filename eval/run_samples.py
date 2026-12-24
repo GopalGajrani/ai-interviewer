@@ -22,11 +22,13 @@ import json
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CLASS = "interviewer/copilot.py:MyCopilot"
 DEMO_SCRIPT = ROOT / "examples" / "scripts" / "demo_script.json"
+PARALLEL_RUNS = 4      # set to 1 when timing, or once a GPU model is used
 COMPARED_FILES = ["brief.json", "report.json", "notes.json"]
 
 
@@ -44,21 +46,24 @@ def run_all(label):
     base.mkdir(parents=True, exist_ok=True)
     scripts = {"copilot": DEMO_SCRIPT, "ai_only": ai_only_script(base)}
     candidates = sorted(p for p in (ROOT / "candidates").iterdir() if p.is_dir())
-    results = []
-    for cand in candidates:
-        for mode, script in scripts.items():
-            out = base / f"{cand.name}_{mode}"
-            cmd = [sys.executable, "-m", "harness", "run", "--class", CLASS,
-                   "--candidate", str(cand), "--mode", mode, "--script", str(script), "--out", str(out)]
-            t0 = time.time()
-            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-            seconds = time.time() - t0
-            val = load(out / "validation.json") or {}
-            results.append({"name": out.name, "out": out, "exit": proc.returncode,
-                            "valid": val.get("valid"), "problems": len(val.get("problems", [])),
-                            "warnings": len(val.get("warnings", [])), "seconds": seconds})
-            print(f"  ran {out.name:28} exit={proc.returncode} ({seconds:.1f}s)", flush=True)
-    return results
+
+    def run_one(job):
+        cand, mode, script = job
+        out = base / f"{cand.name}_{mode}"
+        cmd = [sys.executable, "-m", "harness", "run", "--class", CLASS,
+               "--candidate", str(cand), "--mode", mode, "--script", str(script), "--out", str(out)]
+        t0 = time.time()
+        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        seconds = time.time() - t0
+        val = load(out / "validation.json") or {}
+        print(f"  ran {out.name:28} exit={proc.returncode} ({seconds:.1f}s)", flush=True)
+        return {"name": out.name, "out": out, "exit": proc.returncode,
+                "valid": val.get("valid"), "problems": len(val.get("problems", [])),
+                "warnings": len(val.get("warnings", [])), "seconds": seconds}
+
+    jobs = [(cand, mode, script) for cand in candidates for mode, script in scripts.items()]
+    with ThreadPoolExecutor(PARALLEL_RUNS) as pool:
+        return list(pool.map(run_one, jobs))            # results keep the order of jobs
 
 
 def load(path):

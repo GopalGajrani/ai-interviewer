@@ -16,6 +16,11 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
+try:                                    # run from the repo root (our tests)
+    from interviewer.checks import normalize
+except ImportError:                     # loaded by the harness
+    from checks import normalize
+
 ID_HASH_CHARS = 12   # 12 hex chars = 48 bits: a clash between two facts is about 1 in 10^14 for one pair
 
 SKILL_AREAS = ("ownership", "understanding", "design_reasoning")    # the report's `skills` keys
@@ -39,7 +44,7 @@ def _normalise(ref):
     """
     clean = dict(ref)
     if isinstance(clean.get("quote"), str):
-        clean["quote"] = " ".join(clean["quote"].split())
+        clean["quote"] = normalize(clean["quote"])
     return clean
 
 
