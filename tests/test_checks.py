@@ -11,7 +11,6 @@ from harness.reference import Reference
 from harness.validate import _Checker
 from interviewer import facts
 from interviewer.checks import EvidenceChecker, normalize
-from interviewer.copilot import first_words
 from interviewer.state import Evidence
 
 RESUME = "Projects\nNote Keeper\n- Wrote a  search\n  feature.\n"
@@ -69,7 +68,7 @@ class WithRepo(unittest.TestCase):
                 {"type": "commit", "repo": "notes", "commit": c[:7]}, {"type": "build", "repo": "notes"},
                 {"type": "build", "repo": "notes", "quote": "Build OK"},
                 {"type": "build", "repo": "notes", "quote": "3 tests\npassed"}, self.answer,
-                {"type": "answer", "turn": 1, "quote": first_words(ANSWER)},
+                {"type": "answer", "turn": 1, "quote": normalize(ANSWER)},
                 {"type": "resume", "quote": "Wrote a search feature."}, {"type": "job_description", "quote": "SQL:"}]
         bad = [code(0, 1), code(2, 4), code(3, 2), code(True, 2), code(1, "2"), code(1, 1, "nope.py"),
                code(1, 1, "empty.txt"), code(1, 1, "/src/app.py"), code(1, 1, repo="other"), code(1, 1, repo=["notes"]),
@@ -145,9 +144,7 @@ class Quotes(unittest.TestCase):
 
     def test_quotes_we_make_keep_unusual_spaces(self):
         text = "a\u00a0b  c\u2003d"
-        self.assertIn(first_words(text), normalize(text))
         self.assertIn(Evidence.from_ref({"type": "answer", "turn": 1, "quote": text}).ref["quote"], normalize(text))
-        self.assertIsNone(first_words("\u00a0 \n"))
 
 
 if __name__ == "__main__":

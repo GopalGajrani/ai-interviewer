@@ -19,19 +19,27 @@ It reads the candidate's resume, the job description, their code repositories (w
 
 ## Status
 
-Work in progress. Milestone 1 of 4 (a valid and honest system with no language model) is complete;
-milestone 2 (a local language model) is next.
+All 7 methods work with a local model, in both modes, and the submission notebook runs on Kaggle from start to finish.
 
-- Done: `interviewer/facts.py` reads the resume projects, matches them to repos, and reads each repo's files,
-  history and build result; a search helper finds terms in the candidate's own code (not vendored code).
-- Done: `interviewer/copilot.py` (slice 1), all 7 methods. The harness runs end to end on all 6 samples in both
-  modes with valid replies, and `rank` gives the same order for the same reports. Without a model, every claim is `unverifiable`
-  and the report is `Inconclusive` for now: nothing is judged yet, so any other answer would be a guess.
-- 175 unit tests pass (`python3 -m unittest discover -s tests`).
-- Every evidence object is checked before a reply leaves the system (`checks.py`).
-- Claim checking with a local language model (`interviewer/claims.py`) is connected; its first GPU run inside the interviewer
-  is still to come. On 35 held-out claims the method scored 27/35 with 0 of 22 false accusations; a keyword baseline scored 14/35
-  (labels suggested by an AI, then checked by the author).
+| Measured on a T4 | Result |
+|---|---|
+| Resume claims given the right status (35 held-out claims) | **77%**, keyword search 40% |
+| Impostors called Author (24 simulated interviews) | **1**, first version 11 |
+| Real authors called Not Author (12 simulated interviews) | **0** |
+| Prepare a candidate / judge an answer (median) | 98 s / 5.8 s |
+| GPU memory | 5.3 GB |
+
+The candidates are simulated by a second model, and the rules were tuned on the same six samples. The newest changes have not run on
+a GPU yet. How each number was measured, and where the system still fails: [docs/RESULTS.md](docs/RESULTS.md).
+Why it is built this way: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Demo
+
+Open `demo/index.html` in a browser: a replay of real saved interviews, with the code behind every conclusion. It needs no server.
+
+```bash
+python3 demo/server.py          # live mode on http://127.0.0.1:8765; set INTERVIEWER_MODEL to a model file, else nothing is judged
+```
 
 ## How to run
 
@@ -60,14 +68,15 @@ The final submission is a Kaggle notebook (T4 GPU) whose last cell is `run(MyCop
 
 | Folder | What it is |
 | --- | --- |
-| `interviewer/` | Our system (in progress). `facts.py`: finds resume projects, matches them to repos, and reads each repo (files, commit history, build result) |
-| `tests/` | Unit tests for our system |
-| `eval/` | Our test lab: claim-checking benchmark, sample runner; synthetic candidates planned |
+| `interviewer/` | The system. `copilot.py` has the 7 methods; `facts.py` reads resume and repos; `guard.py` hides text aimed at reviewers; `claims.py` checks claims; `topics.py` prepares questions; `controller.py` picks the next one; `judge.py` judges an answer; `interview.py` holds the verdict rules; `ranking.py` ranks; `checks.py` drops evidence that is not real; `brain.py` runs the model |
+| `demo/` | The demo page, its builder and the live server |
+| `tests/` | Unit tests |
+| `eval/` | Claim benchmark, simulated candidates and attacks, one-command GPU lab |
 | `submission/` | The Kaggle notebook and the script that packs its files |
-| `docs/` | Short architecture notes |
+| `docs/` | Decisions, results and latency, controller design |
 | `harness/`, `schemas/`, `candidates/`, `ranking/`, `examples/`, `kit_docs/` | Organizers' starter kit, unchanged |
 
 ## Credits
 
 - Starter kit (harness, schemas, sample candidates): IICPC Winter AI Hackathon '26 organizers.
-- Used in the benchmark: llama-cpp-python 0.3.25; Qwen3.5 4B and 9B (Apache-2.0), 4-bit GGUF files by unsloth. Exact revisions and checksums are in the notebooks.
+- Used: llama-cpp-python 0.3.25; Qwen3.5 4B and 9B (Apache-2.0), 4-bit GGUF files by unsloth. Exact revisions and checksums are in the notebooks.

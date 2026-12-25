@@ -167,7 +167,7 @@ class Slot:
         """Same target, level and purpose = the same slot, so it can't be created twice."""
         return _stable_id("slot", {
             "project": self.project, "target": sorted(self.target_evidence_ids),
-            "level": self.level, "purpose": self.purpose,
+            "level": self.level, "purpose": self.purpose, "competency": self.competency,
         })
 
     def covers(self):

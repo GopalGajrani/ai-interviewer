@@ -42,6 +42,7 @@ Status: ⬜ todo · 🔄 in progress · 👀 waiting for student · ✅ done · 
 |---|---|---|
 
 ## Log
+- 25 Dec: Claude finished C1-C3, B4-B8, A5 and the persona lab alone, as the student asked. Open: C4 baseline comparison, C5 job-fit benchmark, lab run 5.
 - 24 Dec: real claim checker built and connected (B7). 175 tests pass, 6 candidates x 2 modes valid and identical twice; GPU run prepared.
 - 24 Dec: test set scored once (4B v5 27/35, 0/22 false accusations; keyword 14/35). `brain.py` confirmed on GPU: identical output, 2.0x faster in total (4B).
 - 24 Dec: v3/v5 scored on the tuning set (v5: both models 26/27, 0 false accusations). Student froze v5 and chose the 4B as main model. Final test run prepared.

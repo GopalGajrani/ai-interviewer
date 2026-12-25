@@ -27,7 +27,7 @@ def main(out, brain=None):
         brain = copilot.brain
         calls = brain.calls[len(all_calls):]
         all_calls += calls
-        found = [dict(asdict(r), candidate=candidate.name, repo=p["repo"]) for p in copilot.projects for r in p["claims"]]
+        found = [dict(asdict(r), candidate=candidate.name, repo=p.repo.name if p.repo else None) for p in copilot.projects for r in p.claims]
         rows += found
         transcript = json.loads((out / candidate.name / "transcript.json").read_text(encoding="utf-8"))
         start = next(c for c in transcript["calls"] if c["method"] == "start")
@@ -38,6 +38,7 @@ def main(out, brain=None):
             dict(Counter(r["status"] for r in found))), flush=True)
     (out / "claims.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     (out / "calls.json").write_text(json.dumps(all_calls, indent=1), encoding="utf-8")
+    (out / "replies.json").write_text(json.dumps(brain.saved), encoding="utf-8")       # what the model wrote, word for word
     if brain.model and brain.calls:                     # ask everything about the first candidate again, without saved replies
         brain.saved.clear()
         first = sorted(p for p in out.iterdir() if p.is_dir())[0]

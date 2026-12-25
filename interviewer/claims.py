@@ -83,6 +83,14 @@ def cannot_judge(repo, match):
 
 
 # ---------------------------------------------------------------- what the model sees
+MAX_LINE = 300              # longer lines are data or generated code; they also make redaction slow
+
+
+def numbered(lines, terms, first=1):
+    """The lines as the model sees them. A line that is None was left out of a large file (search.fit)."""
+    return "\n".join("%d| %s" % (n, clean(line[:MAX_LINE], terms)) for n, line in enumerate(lines, first) if line is not None)
+
+
 def clean(text, terms):
     """Hide identity, and break the model's control tokens so repo text cannot fake a chat turn."""
     return redact.redact(text, terms).replace("<|", "< |")
@@ -91,8 +99,7 @@ def clean(text, terms):
 def build_user(files, claims, terms):
     parts = []
     for path in sorted(files):
-        body = "\n".join("%d| %s" % (n, clean(line, terms)) for n, line in enumerate(files[path], 1))
-        parts.append("=== FILE %s ===\n%s" % (path, body))
+        parts.append("=== FILE %s ===\n%s" % (" ".join(path.split()), numbered(files[path], terms)))
     asked = "\n".join("c%d: %s" % (n, clean(claim, terms)) for n, claim in enumerate(claims, 1))
     return "REPOSITORY\n%s\n=== END OF REPOSITORY ===\n\nCLAIMS\n%s" % ("\n\n".join(parts), asked)
 
@@ -125,11 +132,16 @@ def key_order(count):
 
 
 # ---------------------------------------------------------------- checking
-def check_claims(brain, checker, claims, repo, match, terms, seconds):
-    """One ClaimResult per claim, in order. Anything that goes wrong leaves the safe value: unverifiable."""
+def check_claims(brain, checker, claims, repo, match, terms, seconds, files=None, partial=False):
+    """One ClaimResult per claim, in order. Anything that goes wrong leaves the safe value: unverifiable.
+
+    files and partial: for a repo too large for the model, the files that were chosen and True. What the
+    model saw can prove a claim, but a conflict may be explained by a file it did not see, so then
+    contradicted becomes unverifiable.
+    """
     results = [ClaimResult(c) for c in claims]
     why = cannot_judge(repo, match)
-    files = {} if why else shown_files(repo.files)
+    files = {} if why else (shown_files(repo.files) if files is None else files)
     for start in range(0, len(results), CLAIMS_PER_CALL):
         batch = results[start:start + CLAIMS_PER_CALL]
         reply = None
@@ -143,12 +155,19 @@ def check_claims(brain, checker, claims, repo, match, terms, seconds):
                 result.why_not = why or brain.calls[-1]["outcome"]
             else:
                 _fill(result, reply["c%d" % n], files, repo.name, checker)
+                if partial and result.status == "contradicted":
+                    result.status, result.why_not = "unverifiable", "conflict seen in a part of the repository only"
     return results
+
+
+def was_shown(files, path, line):
+    lines = files.get(path)
+    return lines is not None and 1 <= line <= len(lines) and lines[line - 1] is not None
 
 
 def _fill(result, answer, files, repo_name, checker):
     cited = [dict(type="code", repo=repo_name, path=c["path"], start_line=c["start_line"], end_line=c["end_line"])
-             for c in answer["citations"] if c["path"] in files]        # a file it was not shown is a guess
+             for c in answer["citations"] if was_shown(files, c["path"], c["start_line"])]     # a place it was not shown is a guess
     result.evidence = checker.keep_real(cited)
     result.reason = answer["reason"]
     result.code_does = answer.get("code_does", "")

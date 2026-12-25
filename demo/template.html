@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{SCRIPT_HASH}}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>AI Interviewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232a3fc7'/%3E%3Crect x='3' y='6' width='10' height='4' fill='%23ffe94d'/%3E%3C/svg%3E">
+<style>
+/* Three voices: the candidate's words are set in a serif, code in a monospace, the system speaks in a sans.
+   One loud thing: the highlighter. It marks cited text and nothing else. */
+:root {
+  color-scheme: light;
+  --page: #ffffff; --panel: #f1f4fc; --line: #d3daee; --strong-line: #8290bc;
+  --ink: #141b3c; --muted: #535d86; --accent: #2a3fc7; --on-accent: #ffffff;
+  --mark: #ffe94d; --on-mark: #141b3c;
+  --good: #11713f; --bad: #b3202c; --open: #535d86;
+  --bar: #2a3fc7; --bar-quiet: #8290bc;
+  --sans: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --serif: Charter, "Iowan Old Style", Cambria, Georgia, serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #11183a; --panel: #1a234c; --line: #323e74; --strong-line: #7482b4;
+  --ink: #e8ecfa; --muted: #a9b3d6; --accent: #a3b2ff; --on-accent: #11183a;
+  --mark: #f3dd55; --on-mark: #11183a;
+  --good: #7fd6a4; --bad: #ff9aa0; --open: #a9b3d6;
+  --bar: #8b9dff; --bar-quiet: #6574a8;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 1rem/1.55 var(--sans); }
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; font-stretch: 88%; text-wrap: balance; }
+h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; font-stretch: 92%; }
+h3 { font-size: 1.0625rem; line-height: 1.35; font-weight: 600; }
+h1:focus { outline: none; }
+a { color: var(--accent); text-underline-offset: .18em; }
+button, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 78rem; margin: 0 auto; padding: 0 1.5rem; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; line-height: 1.5; }
+.words { font-family: var(--serif); }
+.code { font-family: var(--mono); font-size: .92em; }
+.measure { max-width: 68ch; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -99rem; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 9; background: var(--page); padding: .5rem 1rem; }
+
+/* header */
+.top { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: .25rem 1.5rem; min-height: 3.75rem; }
+.brand { font-weight: 600; font-size: 1.125rem; font-stretch: 88%; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.brand span { background: linear-gradient(var(--mark), var(--mark)) 0 78% / 100% 42% no-repeat; }
+:root[data-theme="dark"] .brand span { background: var(--mark); color: var(--on-mark); padding: .1rem .3rem; }
+nav { display: flex; flex: 1; gap: .125rem; overflow-x: auto; }
+nav a { padding: 1.05rem .7rem .95rem; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+nav a:hover { color: var(--ink); }
+nav a:focus-visible { outline-offset: -3px; }
+nav a[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.plain { background: none; border: 1px solid var(--line); border-radius: 4px; padding: .35rem .7rem; cursor: pointer; white-space: nowrap; }
+.plain:hover { border-color: var(--strong-line); }
+.replay { background: var(--panel); font-size: .875rem; }
+.replay .wrap { padding-top: .45rem; padding-bottom: .45rem; }
+#main { padding-top: 2.25rem; padding-bottom: 5rem; min-height: 60vh; }
+footer { border-top: 1px solid var(--line); padding: 1.25rem 0 2rem; }
+
+/* who we are looking at */
+.who { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 2rem; }
+.who label { display: block; font-size: .875rem; color: var(--muted); }
+select, textarea { background: var(--page); border: 1px solid var(--strong-line); border-radius: 4px; padding: .45rem .6rem; max-width: 100%; }
+textarea { width: 100%; display: block; line-height: 1.5; resize: vertical; }
+.button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 4px; padding: .6rem 1.1rem; font-weight: 600; cursor: pointer; }
+.button:disabled, .plain:disabled { opacity: .5; cursor: default; }
+
+/* overview */
+.lead h1 { font-size: clamp(2.1rem, 4.6vw, 3.5rem); line-height: 1.05; max-width: 21ch; font-stretch: 82%; }
+.lead > p { margin-top: 1.1rem; font-size: 1.125rem; max-width: 62ch; }
+.proof { margin-top: 2.5rem; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); background: var(--panel); border-radius: 6px; overflow: hidden; }
+.proof > div { padding: 1.5rem; min-width: 0; }
+.proof > div + div { background: var(--page); border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; }
+.proof .words { font-size: 1.375rem; line-height: 1.45; margin: .5rem 0 1rem; }
+.proof mark, .doc mark { background: var(--mark); color: var(--on-mark); padding: .08em .12em; margin: 0 -.12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.section { margin-top: 3.75rem; }
+.section > h2 + p { margin-top: .35rem; }
+.steps { margin-top: 1.5rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem 2rem; counter-reset: s; }
+.steps li { counter-increment: s; padding-left: 2.4rem; position: relative; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: -.2rem; font-size: 1.75rem; line-height: 1.2; font-weight: 600; font-stretch: 80%; color: var(--accent); }
+.steps p { margin-top: .2rem; }
+.runs { margin-top: 1rem; border-top: 1px solid var(--line); }
+.runs a { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.9fr) minmax(0, 1fr) auto; gap: .25rem 1.5rem; align-items: center; padding: .9rem .5rem; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.runs a:hover { background: var(--panel); }
+.runs .go { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+
+/* status and citations */
+.status { font-weight: 600; white-space: nowrap; }
+.status i { font-style: normal; display: inline-block; width: 1.25em; }
+.verified, .Author { color: var(--good); } .contradicted, .NotAuthor { color: var(--bad); } .unverifiable, .unclear, .Inconclusive { color: var(--open); }
+.cites { display: flex; flex-wrap: wrap; gap: .3rem .5rem; margin-top: .55rem; }
+.cite { background: linear-gradient(var(--mark), var(--mark)) 0 100% / 100% 3px no-repeat var(--panel); border: 0; border-radius: 2px; padding: .2rem .5rem .3rem; font-size: .875rem; cursor: pointer; text-align: left; overflow-wrap: anywhere; transition: background-size .18s ease-out; }
+.cite:hover { background-size: 100% 100%; color: var(--on-mark); }
+.cite[aria-pressed="true"] { background-size: 100% 100%; color: var(--on-mark); }
+
+/* two columns: what the system says, and the source it points to */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.source { position: sticky; top: 4.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); max-height: calc(100vh - 6rem); display: flex; flex-direction: column; overflow: hidden; }
+.source > header { background: var(--panel); padding: .75rem 1rem; display: flex; gap: 1rem; justify-content: space-between; align-items: start; }
+.source h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.source .body { overflow: auto; padding: 1rem; }
+.source .body.flush { padding: .5rem 0; }
+.source .close { display: none; }
+.lines { font: .8125rem/1.65 var(--mono); min-width: max-content; }
+.lines li { display: flex; padding-right: 1rem; }
+.lines .n { width: 3.6rem; flex: none; padding-right: 1rem; text-align: right; color: var(--muted); user-select: none; }
+.lines .t { white-space: pre; tab-size: 4; flex: 1; }
+.lines .pen { background: linear-gradient(var(--mark), var(--mark)) 0 0 / 100% 100% no-repeat; color: var(--on-mark); animation: stroke .38s ease-out; padding: .12em .3rem; margin: 0 -.3rem; }
+.lines .hit .n { color: var(--ink); font-weight: 700; }
+@keyframes stroke { from { background-size: 0 100%; } }
+.doc { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.55; }
+.log { font: .8125rem/1.55 var(--mono); }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem 1rem; font-size: .9375rem; }
+.facts dt { color: var(--muted); } .facts dd { overflow-wrap: anywhere; }
+
+/* brief */
+.project { margin-top: 2.5rem; }
+.project > p { margin-top: .5rem; }
+.claims { margin-top: 1rem; }
+.claims > li { padding: 1rem 0; border-top: 1px solid var(--line); }
+.claims .words { font-size: 1.0625rem; line-height: 1.5; }
+.claims .status { display: block; margin-bottom: .15rem; }
+.project h4 { margin-top: 1.25rem; font-size: 1rem; }
+.plan { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem 1.5rem; margin-top: .75rem; }
+.plan dt { font-weight: 600; }
+
+/* interview */
+.turns { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: 1.75rem; }
+.turns .plain { min-width: 2.5rem; min-height: 2.5rem; text-align: center; }
+.turns .plain[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.turns .hint { margin-left: .75rem; }
+.question { font-size: 1.5rem; line-height: 1.3; font-weight: 600; font-stretch: 92%; text-wrap: pretty; margin-top: .25rem; }
+.part { margin-top: 1.5rem; }
+.part > h3 { margin-bottom: .25rem; }
+.answer { font: 1.125rem/1.6 var(--serif); padding-left: 1.1rem; border-left: 3px solid var(--strong-line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.changed { background: var(--panel); padding: .75rem 1rem; border-radius: 4px; margin-top: 1rem; }
+.notes { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.notes .group { margin-top: 1rem; }
+.notes li { padding: .5rem 0; }
+.new { background: var(--accent); color: var(--on-accent); font-size: .8125rem; font-weight: 600; border-radius: 3px; padding: .05rem .4rem; margin-right: .4rem; }
+
+/* report */
+.verdict { font-size: clamp(2.25rem, 5vw, 3.25rem); line-height: 1.05; font-weight: 600; font-stretch: 85%; }
+.verdict + p { margin-top: .75rem; }
+.rows > li { padding: 1.1rem 0; border-top: 1px solid var(--line); }
+.rows { margin-top: 1rem; }
+.scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: .55rem 0 .35rem; max-width: 26rem; }
+.scale li { border-top: 8px solid var(--line); padding-top: .3rem; font-size: .875rem; color: var(--muted); }
+.scale li.on { border-color: var(--accent); color: var(--ink); }
+.scale li.at { font-weight: 600; }
+.table { overflow-x: auto; margin-top: 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
+th, td { text-align: left; vertical-align: top; padding: .6rem 1rem .6rem 0; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); } td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ranking */
+.rank { counter-reset: r; margin-top: 1.5rem; }
+.rank li { counter-increment: r; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); padding: 1.25rem 0; border-top: 1px solid var(--line); }
+.rank li::before { content: counter(r); font-size: 2.25rem; line-height: 1.1; font-weight: 600; font-stretch: 80%; color: var(--accent); grid-row: span 3; }
+
+/* benchmarks */
+.numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.25rem 3rem; margin-top: 1.5rem; }
+.metric .bars { margin: .9rem 0 .8rem; }
+.metric .bar { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .75rem; align-items: center; padding: .3rem 0; }
+.bar .name { line-height: 1.25; } .bar .name small { display: block; color: var(--muted); font-size: .8125rem; }
+.bar .track { position: relative; height: 1.25rem; border-left: 1px solid var(--strong-line); margin-right: 4rem; }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar-quiet); border-radius: 0 4px 4px 0; }
+.bar.ours .fill { background: var(--bar); } .bar.ours .name { font-weight: 600; } .bar.ours small { font-weight: 400; }
+.bar .val { position: absolute; top: 50%; transform: translateY(-50%); padding-left: .5rem; white-space: nowrap; }
+.bar.ours .val { font-weight: 600; }
+.range { position: relative; height: 1rem; margin: -.1rem 4rem 0 10.25rem; }
+.range span { position: absolute; top: .2rem; height: .5rem; border: solid var(--ink); border-width: 0 1.5px; background: linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 1.5px no-repeat; }
+.lone { font-size: 2.5rem; line-height: 1.2; font-weight: 600; font-stretch: 85%; margin: .25rem 0; }
+.box { background: var(--panel); border-radius: 6px; padding: 1.25rem 1.5rem; }
+.empty { background: var(--panel); border-radius: 6px; padding: 1.5rem; max-width: 46rem; }
+.empty p { margin-top: .35rem; }
+.error { border-left: 4px solid var(--bad); }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; align-items: center; }
+.field { margin-top: 1rem; } .field label { font-weight: 600; display: block; margin-bottom: .3rem; }
+.busy { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 1rem 0; }
+.busy::before { content: ""; display: block; height: 100%; width: 30%; background: var(--accent); animation: along 1.6s infinite ease-in-out alternate; }
+@keyframes along { from { margin-left: 0; } to { margin-left: 70%; } }
+
+@media (max-width: 60rem) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .source { display: none; position: fixed; inset: auto 0 0 0; top: auto; z-index: 8; max-height: 72vh; border-radius: 10px 10px 0 0; border-color: var(--strong-line); box-shadow: 0 -6px 30px rgb(10 16 45 / .28); }
+  .source.open { display: flex; }
+  .source .close { display: block; }
+  .proof { grid-template-columns: minmax(0, 1fr); }
+  .proof > div + div { border-left: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px; }
+  .steps, .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .runs a { grid-template-columns: minmax(0, 1fr) auto; }
+  .runs .tally { grid-column: 1 / -1; grid-row: 2; }
+  .runs .go { display: none; }
+}
+@media (max-width: 44rem) {
+  .wrap { padding: 0 1rem; }
+  .top { position: static; }
+  .top .wrap { flex-wrap: wrap; padding-top: .7rem; justify-content: space-between; }
+  nav { order: 3; flex: 0 0 calc(100% + .6rem); margin: 0 0 0 -.6rem; flex-wrap: wrap; overflow: visible; }
+  nav a { padding: .5rem .6rem; }
+  #main { padding-top: 1.5rem; }
+  .steps, .numbers, .plan { grid-template-columns: minmax(0, 1fr); }
+  .plan dd { margin-bottom: .5rem; }
+  .turns .hint { display: none; }
+  .question { font-size: 1.3125rem; }
+  .bar { grid-template-columns: 7.5rem minmax(0, 1fr) !important; }
+  .range { margin-left: 8.25rem; }
+  html { scroll-padding-top: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+@media (forced-colors: active) { .lines .pen, mark { outline: 1px solid; } .fill, .scale li.on { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Skip to the content</a>
+<div class="top"><div class="wrap">
+  <a class="brand" href="#/overview"><span>AI Interviewer</span></a>
+  <nav id="nav" aria-label="Views"></nav>
+  <button class="plain small" id="theme" type="button">Dark</button>
+</div></div>
+<div class="replay"><div class="wrap" id="replay"></div></div>
+<main class="wrap" id="main"><noscript>This page needs JavaScript to show the saved runs.</noscript></main>
+<footer><div class="wrap small muted">Built for the IICPC Winter AI Hackathon '26. The interview harness and the sample candidates come from the organizers' starter kit.</div></footer>
+<script type="application/json" id="data">{{DATA}}</script>
+<script id="app">
+"use strict";
+/* Every string from a run is untrusted. h() inserts strings as text nodes only; nothing here writes HTML. */
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const RUNS = DATA.runs || [];
+const LIVE = { on: false, status: null, session: null, timer: null };
+const main = document.getElementById("main");
+
+function h(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (name === "style") Object.assign(node.style, value);
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  for (const kid of kids.flat(9)) if (kid !== null && kid !== undefined && kid !== false)
+    node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return node;
+}
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+const seconds = s => typeof s !== "number" ? null : s < 0.1 ? "under 0.1 s" : (s < 10 ? s.toFixed(1) : Math.round(s)) + " s";
+const list = value => Array.isArray(value) ? value : [];
+
+const AREAS = { ownership: "Ownership", understanding: "Understanding", design_reasoning: "Design reasoning", job_fit: "Job fit" };
+const STATUS = { verified: ["✓", "Verified"], contradicted: ["✕", "Contradicted"], unverifiable: ["?", "Unverifiable"], unclear: ["?", "Unclear"] };
+const VERDICTS = {
+  "Author": "The system found enough evidence that the candidate built what the resume claims.",
+  "Not Author": "The system found enough evidence that the candidate did not build what the resume claims.",
+  "Inconclusive": "The evidence is not enough for either answer. This is not an accusation.",
+};
+const LEVELS = [["What", "can describe what the project does"], ["How", "can explain how it works"],
+                ["Why", "can explain why each trade-off was made"], ["Extend", "can adapt it to new constraints"]];
+const status = (kind, label) => h("span", { class: "status " + (STATUS[kind] ? kind : "unclear") },
+  h("i", { "aria-hidden": "true" }, (STATUS[kind] || STATUS.unclear)[0]), label || (STATUS[kind] || [0, kind])[1]);
+const verdict = value => h("span", { class: "status " + String(value).replace(/[^A-Za-z]/g, "") }, value || "No verdict");
+const empty = (title, ...text) => h("div", { class: "empty" }, h("h2", {}, title), text.map(t => h("p", {}, t)));
+
+/* ---------- which run and which view: kept in the address, so every view can be linked ---------- */
+const VIEWS = { overview: "Overview", brief: "Brief", interview: "Interview", report: "Report", ranking: "Ranking", benchmarks: "Benchmarks", live: "Live" };
+const PER_RUN = ["brief", "interview", "report"];
+const allRuns = () => LIVE.session && LIVE.session.run ? RUNS.concat(LIVE.session.run) : RUNS;
+let current = { view: "overview", run: null, turn: null };
+let lastRun = null, chosen = null;
+
+function readAddress() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").map(p => { try { return decodeURIComponent(p); } catch { return ""; } });
+  const view = Object.hasOwn(VIEWS, parts[0]) && (parts[0] !== "live" || LIVE.on) ? parts[0] : "overview";
+  const run = allRuns().find(r => r.id === parts[1]) || allRuns().find(r => r.id === lastRun) || allRuns()[0] || null;
+  if (run) lastRun = run.id;
+  return { view, run, turn: parseInt(parts[2], 10) || null };
+}
+const address = (view, run, turn) => "#/" + view + (run ? "/" + encodeURIComponent(run.id) + (turn ? "/" + turn : "") : "");
+
+function drawNav() {
+  document.getElementById("nav").replaceChildren(...Object.entries(VIEWS).filter(([v]) => v !== "live" || LIVE.on).map(([view, label]) =>
+    h("a", { href: address(view, PER_RUN.includes(view) ? current.run : null), "aria-current": view === current.view ? "page" : null }, label)));
+  const live = current.view === "live" || (PER_RUN.includes(current.view) && current.run && current.run.id === "live");
+  document.getElementById("replay").replaceChildren(live
+    ? "Live session on this computer. The candidates are fabricated samples from the hackathon's starter kit."
+    : "Replay of saved runs, not a live system. The candidates are fabricated samples from the hackathon's starter kit." + (DATA.note ? " " + DATA.note : ""));
+}
+function draw(moveFocus) {
+  current = readAddress();
+  chosen = null;
+  drawNav();
+  document.title = VIEWS[current.view] + " | AI Interviewer";
+  const page = PER_RUN.includes(current.view) && !current.run
+    ? empty("There is no saved run in this page", "Build the page again and name at least one run folder.")
+    : DRAW[current.view](current.run);
+  main.replaceChildren(...[page].flat(9).filter(Boolean));
+  if (moveFocus) {
+    const title = main.querySelector("h1, h2");
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+    scrollTo(0, 0);
+  }
+}
+
+/* ---------- citations ---------- */
+function exhibitKey(e) {
+  if (e.type === "code") return ["code", e.repo, e.path, e.start_line, e.end_line].join("|");
+  if (e.type === "commit") return ["commit", e.repo, e.commit].join("|");
+  if (e.type === "build") return ["build", e.repo].join("|");
+  return null;
+}
+const lineRange = e => e.start_line === e.end_line ? "line " + e.start_line : "lines " + e.start_line + "–" + e.end_line;
+function citeLabel(e) {
+  switch (e.type) {
+    case "code": return [h("span", { class: "code" }, e.path), " " + lineRange(e)];
+    case "commit": return ["Commit ", h("span", { class: "code" }, String(e.commit).slice(0, 7))];
+    case "build": return "Build result";
+    case "answer": return "Answer " + e.turn;
+    case "resume": return "Resume";
+    case "job_description": return "Job description";
+    default: return "Source";
+  }
+}
+function cites(evidence, run, none) {
+  if (!list(evidence).length) return none ? h("p", { class: "small muted" }, none) : null;
+  return h("div", { class: "cites" }, evidence.map(e => {
+    const button = h("button", { type: "button", class: "cite", "aria-pressed": "false", onclick: () => showSource(e, run, button, true) }, citeLabel(e));
+    button.evidence = e;
+    return button;
+  }));
+}
+/* The quote inside its text. Spaces and line breaks may differ, exactly as the harness allows. */
+function marked(text, quote) {
+  const words = String(quote || "").trim().split(/[ \t\r\n]+/).filter(Boolean);
+  if (!words.length) return [text];
+  const found = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[ \\t\\r\\n]+")).exec(text);
+  return found ? [text.slice(0, found.index), h("mark", {}, found[0]), text.slice(found.index + found[0].length)] : null;
+}
+function quoted(text, quote, kind, what) {
+  if (typeof text !== "string") return [h("p", {}, "The " + what + " is not saved with this run. The citation quotes:"), h("p", { class: "doc " + kind }, h("mark", {}, quote))];
+  const parts = marked(text, quote);
+  return parts ? h("div", { class: "doc " + kind }, parts) : [h("p", {}, "The quote could not be found in the saved " + what + ":"), h("p", { class: "doc " + kind }, quote)];
+}
+function codeLines(e, x) {
+  return h("ol", { class: "lines" }, x.lines.map((line, i) => {
+    const n = x.first + i, hit = n >= e.start_line && n <= e.end_line;
+    return h("li", { class: hit ? "hit" : null }, h("span", { class: "n" }, n), h("span", { class: "t" }, hit && line.trim() ? [line.match(/^\s*/)[0], h("span", { class: "pen" }, line.trim())] : line || " "));
+  }));
+}
+function sourceBody(e, run) {
+  const x = (run.exhibits || {})[exhibitKey(e)];
+  if (["code", "commit", "build"].includes(e.type) && (!x || x.missing))
+    return { title: citeLabel(e), sub: e.repo, body: h("p", {}, (x && x.missing) || "This source is not saved in the page.") };
+  if (e.type === "code") return { title: citeLabel(e), flush: true,
+    sub: e.repo + ", branch main, " + plural(x.total, "line") + " in the file" + (x.cut ? ". The view is cut because the citation is very long." : ""), body: codeLines(e, x) };
+  if (e.type === "commit") return { title: citeLabel(e), sub: e.repo + ", branch main", body: [
+    h("p", { class: "doc words" }, x.message || "No commit message."),
+    h("dl", { class: "facts", style: { marginTop: "1rem" } }, h("dt", {}, "Author name"), h("dd", {}, x.author), h("dt", {}, "Date"), h("dd", {}, x.date),
+      h("dt", {}, "Files"), h("dd", {}, list(x.files).map(f => h("div", {}, h("span", { class: "code" }, f.path), h("span", { class: "muted" }, " +" + f.added + " −" + f.removed))),
+        x.file_count > x.files.length ? "and " + (x.file_count - x.files.length) + " more" : x.file_count ? null : "None listed for this commit")) ] };
+  if (e.type === "build") {
+    const inLog = e.quote && x.log && marked(x.log, e.quote), inOutput = !inLog && e.quote && x.output && marked(x.output, e.quote);
+    const text = (title, value, parts) => value === null || value === undefined ? null : [h("h3", { style: { margin: "1rem 0 .3rem" } }, title), h("div", { class: "doc log" }, parts || value || "Empty")];
+    return { title: "Build result", sub: e.repo, body: [h("dl", { class: "facts" },
+      [["Status", x.status], ["Ran in", x.environment], ["Build command", x.build_command], ["Exit code", x.build_exit_code], ["Run command", x.run_command], ["Run exit code", x.run_exit_code]]
+        .filter(r => r[1] !== null && r[1] !== undefined).map(r => [h("dt", {}, r[0]), h("dd", {}, r[1])])), text("Build log", x.log, inLog), text("Program output", x.output, inOutput)] };
+  }
+  if (e.type === "answer") { const turn = run.turns[e.turn - 1]; return { title: "Answer " + e.turn, sub: turn ? turn.question : null, body: quoted(turn && turn.answer, e.quote, "words", "answer") }; }
+  if (e.type === "resume") return { title: "Resume", sub: null, body: quoted(run.resume, e.quote, "words", "resume") };
+  return { title: "Job description", sub: null, body: quoted(run.job_description, e.quote, "", "job description") };
+}
+function sourcePane() {
+  return h("aside", { class: "source", id: "source", "aria-label": "Source of the selected citation" },
+    h("header", {}, h("h2", {}, "Source")), h("div", { class: "body" }, h("p", { class: "muted" }, "Select a citation to see what it points to.")));
+}
+function showSource(e, run, button, byUser) {
+  const pane = document.getElementById("source");
+  if (!pane) return;
+  const s = sourceBody(e, run);
+  chosen = button || null;
+  document.querySelectorAll(".cite").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+  const title = h("h2", { tabindex: "-1" }, s.title), body = h("div", { class: "body" + (s.flush ? " flush" : ""), tabindex: "0", role: "region", "aria-label": "Source text" }, s.body);
+  pane.replaceChildren(h("header", {}, h("div", {}, title, s.sub ? h("p", { class: "small muted" }, s.sub) : null),
+    h("button", { type: "button", class: "plain small close", onclick: closeSource }, "Close")), body);
+  const mark = body.querySelector("mark, .hit");
+  if (mark) body.scrollTop = Math.max(0, mark.getBoundingClientRect().top - body.getBoundingClientRect().top - 90);
+  if (byUser) {
+    pane.classList.add("open");
+    if (mark) body.scrollTop += mark.getBoundingClientRect().top - body.getBoundingClientRect().top - 90;
+    if (getComputedStyle(pane).position === "fixed") title.focus();
+  }
+}
+function closeSource() {
+  const pane = document.getElementById("source");
+  if (pane && pane.classList.contains("open")) { pane.classList.remove("open"); if (chosen) chosen.focus(); }
+}
+/* Open the most telling citation of a view: code first. */
+function openFirst(run) {
+  const buttons = [...main.querySelectorAll(".cite")];
+  const pick = buttons.find(b => b.evidence.type === "code") || buttons.find(b => ["commit", "build"].includes(b.evidence.type)) || buttons[0];
+  if (pick) showSource(pick.evidence, run, pick, false);
+}
+const afterDraw = task => requestAnimationFrame(task);
+
+/* ---------- shared pieces ---------- */
+/* The sample's id, and the run's folder too when the page holds several runs of one candidate. */
+const runName = run => RUNS.filter(r => r.candidate === run.candidate).length > 1 && run.id !== "live" && run.id !== run.candidate ? run.candidate + ", run " + run.id : run.candidate;
+function person(run) { return run.name && run.name !== run.candidate ? run.name : run.candidate; }
+function runHeader(title, view, run) {
+  const runs = allRuns();
+  const pick = h("select", { id: "pick", onchange: e => { location.hash = address(view, runs[e.target.selectedIndex]); } },
+    runs.map(r => h("option", { selected: r === run }, (r.id === "live" ? "Live: " : "") + person(r) + " (" + (r.role ? r.role.replace("Simulated: ", "") : runName(r)) + ")")));
+  return h("div", { class: "who" }, h("h1", {}, title), h("div", {}, h("label", { for: "pick" }, "Candidate"), pick),
+    run && run.role ? h("p", { class: "small muted" }, "Answers in this interview: " + run.role.replace("Simulated: ", "played by a second AI model as ") + ". The interviewer is not told this.") : null);
+}
+const claimsOf = run => list(run.brief && run.brief.projects).flatMap(p => list(p.claims));
+function tally(run) {
+  const claims = claimsOf(run), count = s => claims.filter(c => c.status === s).length;
+  return claims.length ? plural(claims.length, "claim") + ": " + count("verified") + " verified, " + count("contradicted") + " contradicted, " + count("unverifiable") + " unverifiable" : "No claims in the brief";
+}
+
+/* ---------- overview ---------- */
+function proof() {
+  let best = null;
+  for (const run of RUNS) for (const p of list(run.brief && run.brief.projects)) {
+    for (const c of list(p.claims)) for (const e of list(c.evidence)) {
+      const x = e.type === "code" && run.exhibits[exhibitKey(e)];
+      if (!x || x.missing) continue;
+      const score = (c.status === "verified" || c.status === "contradicted" ? 1000 : 500) - x.lines.length;
+      if (!best || score > best.score) best = { score, run, e, x, project: p, claim: c };
+    }
+    for (const s of list(p.statements)) for (const e of list(s.evidence)) {
+      const x = run.exhibits[exhibitKey(e)];
+      if (x && !x.missing && !best) best = { score: 0, run, e, x, project: p, statement: s };
+    }
+  }
+  if (!best) return null;
+  const s = sourceBody(best.e, best.run);
+  return h("div", { class: "proof" },
+    h("div", {}, h("h2", {}, best.claim ? "The resume says" : "The brief says"),
+      h("p", { class: "words", style: best.claim ? null : { fontFamily: "var(--sans)" } }, best.claim ? h("mark", {}, best.claim.claim) : best.statement.text),
+      best.claim ? h("p", {}, status(best.claim.status)) : null,
+      h("p", { class: "small muted" }, person(best.run) + ", project " + best.project.name)),
+    h("div", {}, h("h2", {}, best.e.type === "code" ? "The code shows" : "It points to"),
+      h("p", { class: "small muted", style: { margin: ".25rem 0 .75rem" } }, s.title, s.sub ? ", " + s.sub : null),
+      h("div", { style: { overflow: "auto", maxHeight: "19rem" }, tabindex: "0", role: "region", "aria-label": "Source text" }, s.body)));
+}
+const PIPELINE = [
+  ["Read", "Python collects the resume, every file, the commit history and the build result."],
+  ["Hide identity", "The name, college, location and contact details found on the resume are masked in the text the model reads."],
+  ["Check claims", "A language model on the same machine compares each resume claim with the code and picks the lines that settle it."],
+  ["Check the citations", "Python looks up every cited line and quote. What does not exist is dropped, and the claim falls back to unverifiable."],
+  ["Interview", "Up to 10 questions. The interviewer can change any of them, and notes update after each answer."],
+  ["Report and rank", "Each project gets Author, Not Author or Inconclusive. Thin evidence means Inconclusive. Ranking uses the reports only."],
+];
+function overview() {
+  const lead = list(DATA.metrics).filter(m => m.headline);
+  return [
+    h("section", { class: "lead" }, h("h1", {}, "Did they build what their resume says they built?"),
+      h("p", {}, "AI Interviewer reads a candidate's resume and code, checks the claims with a language model that runs locally, helps run the interview, and shows the source behind each conclusion."),
+      proof()),
+    h("section", { class: "section" }, h("h2", {}, "Choose a candidate"),
+      RUNS.length ? h("ul", { class: "runs" }, RUNS.map(run => h("li", {}, h("a", { href: address("brief", run) },
+        h("span", {}, h("strong", {}, person(run)), h("span", { class: "small muted", style: { display: "block" } }, run.role || runName(run))),
+        h("span", { class: "tally" }, tally(run)),
+        h("span", {}, run.report ? verdict(run.report.verdict) : h("span", { class: "muted" }, "No report")),
+        h("span", { class: "go" }, "Open the brief")))))
+        : h("p", { class: "measure" }, "There is no saved run in this page. Build it again and name at least one run folder.")),
+    h("section", { class: "section" }, h("h2", {}, "How one run works"),
+      h("ol", { class: "steps" }, PIPELINE.map(([name, text]) => h("li", {}, h("h3", {}, name), h("p", {}, text))))),
+    h("section", { class: "section" }, h("h2", {}, "What was measured"),
+      lead.length ? [h("div", { class: "numbers" }, lead.map(m => metric(m, true))),
+        h("p", { style: { marginTop: "1.75rem" } }, h("a", { href: "#/benchmarks" }, "See how each number was measured"))]
+        : h("p", {}, "This page was built without benchmark results.")),
+  ];
+}
+
+/* ---------- brief ---------- */
+function brief(run) {
+  const head = runHeader("Brief for the interviewer", "brief", run), b = run.brief;
+  if (!b) return [head, empty("This run has no brief", run.failure || "The run stopped before the brief was written, or the file was not saved.")];
+  afterDraw(() => openFirst(run));
+  return [head, h("div", { class: "split" }, h("div", {},
+    h("p", { class: "measure" }, b.summary),
+    list(b.projects).length ? null : h("p", {}, "The brief lists no projects."),
+    list(b.projects).map(p => h("section", { class: "project" }, h("h2", {}, p.name),
+      h("p", { class: "small muted" }, p.repo ? ["Repository ", h("span", { class: "code" }, p.repo), ", build status: " + p.build_status] : "No repository was found for this project, so its claims cannot be checked."),
+      h("p", {}, p.overview), h("p", {}, p.relevance),
+      h("h4", {}, "Claims on the resume"),
+      list(p.claims).length ? h("ul", { class: "claims" }, p.claims.map(c => h("li", {}, status(c.status), h("p", { class: "words" }, c.claim), cites(c.evidence, run, "No source is cited."))))
+        : h("p", { class: "muted" }, "The resume makes no claim about this project."),
+      list(p.statements).length ? [h("h4", {}, "Facts about the project"), h("ul", { class: "claims" }, p.statements.map(s => h("li", {}, h("p", {}, s.text), cites(s.evidence, run))))] : null)),
+    h("section", { class: "project" }, h("h2", {}, "Interview plan"),
+      list(b.plan).length ? h("dl", { class: "plan" }, b.plan.map(p => [h("dt", {}, AREAS[p.area] || p.area), h("dd", {}, p.focus)])) : h("p", {}, "The brief has no plan."))),
+    sourcePane()),
+  ];
+}
+
+/* ---------- interview ---------- */
+const noteKeys = notes => new Set(["verified", "contradicted", "unclear"].flatMap(k => list(notes && notes[k]).map(n => k + "|" + n.text)));
+function notesView(run, upTo) {
+  const at = i => i ? run.turns[i - 1].notes : run.first_notes;
+  let shown = upTo; while (shown > 0 && !at(shown)) shown--;
+  let before = shown - 1; while (before > 0 && !at(before)) before--;
+  const notes = at(shown), old = noteKeys(before >= 0 ? at(before) : null), total = noteKeys(notes).size;
+  return h("section", { class: "notes" }, h("h2", {}, "Live notes"),
+    !notes ? h("p", { class: "muted" }, "The notes were not read during this part of the interview.")
+      : [h("p", { class: "small muted" }, shown === upTo ? (upTo ? "As they stood after answer " + upTo + "." : "Before the first question.") : "Last read after " + (shown ? "answer " + shown : "the brief") + "."),
+        total ? ["verified", "contradicted", "unclear"].map(k => list(notes[k]).length ? h("div", { class: "group" }, h("h3", {}, status(k)), h("ul", {}, notes[k].map(n =>
+          h("li", {}, shown > 0 && !old.has(k + "|" + n.text) ? h("span", { class: "new" }, "New") : null, n.text, cites(n.evidence, run))))) : null)
+          : h("p", {}, "The notes are empty: nothing was marked verified, contradicted or unclear.")]);
+}
+function turnView(run, i) {
+  const t = run.turns[i - 1], s = t.suggestion, changed = s && s.question !== t.question;
+  return h("article", {},
+    h("p", { class: "muted" }, "Question " + i + " of " + run.turns.length + (!changed && s && s.area ? ", " + (AREAS[s.area] || s.area).toLowerCase() : "") + (!changed && s && s.project ? ", about " + s.project : "")),
+    h("p", { class: "question" }, t.question),
+    changed ? h("div", { class: "changed" }, h("p", {}, h("strong", {}, "The interviewer asked their own question. "), "The answer is judged against it."),
+      s.question ? h("p", { class: "small" }, "The system had suggested: " + s.question) : null) : null,
+    s ? h("div", { class: "part" }, h("h3", {}, changed ? "Why the system suggested its question" : "Why this question"), h("p", {}, s.reason), cites(s.evidence, run)) : null,
+    h("div", { class: "part" }, h("h3", {}, "Answer"), t.answer ? h("p", { class: "answer" }, t.answer) : h("p", { class: "muted" }, t.answer === "" ? "The candidate gave no answer." : "No answer was recorded.")),
+    h("div", { class: "part" }, h("h3", {}, "Feedback"), t.feedback ? [h("p", {}, t.feedback.assessment), cites(t.feedback.evidence, run),
+      t.feedback.follow_up ? h("p", { style: { marginTop: ".75rem" } }, h("strong", {}, "Good follow-up: "), t.feedback.follow_up) : null,
+      seconds(t.seconds) ? h("p", { class: "small muted", style: { marginTop: ".5rem" } }, "The system took " + seconds(t.seconds) + ".") : null]
+      : h("p", { class: "muted" }, "This run has no feedback for the answer.")));
+}
+function interview(run) {
+  const head = runHeader("Interview", "interview", run), n = list(run.turns).length;
+  if (!n) return [head, empty(run.has_transcript ? "No question was asked in this run" : "This run has no transcript",
+    run.failure || (run.has_transcript ? "The interview was ended before the first question. The report can still exist, without any answer to judge." : "Without transcript.json the questions and answers cannot be shown."))];
+  const i = Math.min(Math.max(current.turn || 1, 1), n), go = j => { location.hash = address("interview", run, j); };
+  afterDraw(() => openFirst(run));
+  return [head,
+    h("div", { class: "turns", role: "group", "aria-label": "Questions" },
+      h("button", { type: "button", class: "plain", id: "back", disabled: i === 1, onclick: () => go(i - 1) }, "Previous"),
+      run.turns.map((_, j) => h("button", { type: "button", class: "plain", "aria-label": "Question " + (j + 1), "aria-current": j + 1 === i ? "step" : null, onclick: () => go(j + 1) }, j + 1)),
+      h("button", { type: "button", class: "plain", id: "next", disabled: i === n, onclick: () => go(i + 1) }, "Next"),
+      h("span", { class: "hint small muted" }, "Left and right arrow keys work too")),
+    h("div", { class: "split" }, h("div", {}, h("div", { "aria-live": "polite" }, turnView(run, i)),
+      i === n && run.waiting ? h("p", { class: "changed" }, run.waiting.question ? "The interview was ended here, with this question still waiting: " + run.waiting.question : "The system stopped asking: " + run.waiting.reason) : null,
+      i === n && run.failure ? h("p", { class: "changed error" }, "The run failed here: " + run.failure) : null,
+      notesView(run, i)), sourcePane())];
+}
+
+/* ---------- report ---------- */
+function level(value) {
+  return value ? [h("ol", { class: "scale", "aria-hidden": "true" }, LEVELS.map(([name], i) => h("li", { class: (i < value ? "on" : "") + (i + 1 === value ? " at" : "") }, name))),
+    h("p", { class: "small" }, "Level " + value + " of 4: " + LEVELS[value - 1][1] + ".")]
+    : [h("ol", { class: "scale", "aria-hidden": "true" }, LEVELS.map(([name]) => h("li", {}, name))), h("p", { class: "small muted" }, "No level was given.")];
+}
+function report(run) {
+  const head = runHeader("Report", "report", run), r = run.report;
+  if (!r) return [head, empty("This run has no report", run.failure || (run.id === "live" ? "The report is written when you end the interview." : "The run stopped before the report was written, or the file was not saved."))];
+  afterDraw(() => openFirst(run));
+  const skills = r.skills || {};
+  return [head, h("div", { class: "split" }, h("div", {},
+    h("p", { class: "muted" }, "Did the candidate build what they claim?"),
+    h("p", { class: "verdict " + String(r.verdict).replace(/[^A-Za-z]/g, "") }, r.verdict),
+    h("p", { class: "measure" }, VERDICTS[r.verdict] || ""), h("p", { class: "measure", style: { marginTop: ".75rem" } }, r.summary), cites(r.evidence, run, "The verdict cites no source."),
+    h("section", { class: "project" }, h("h2", {}, "By project"), list(r.projects).length ? h("ul", { class: "rows" }, r.projects.map(p => h("li", {}, h("h3", {}, p.name), verdict(p.verdict), cites(p.evidence, run, "No source is cited."))))
+      : h("p", {}, "The report lists no projects.")),
+    h("section", { class: "project" }, h("h2", {}, "Skills"), h("p", { class: "small muted" }, "Four levels: what the project does, how it works, why it is built that way, and how to extend it."),
+      h("ul", { class: "rows" }, ["ownership", "understanding", "design_reasoning"].map(k => { const s = skills[k] || {}; return h("li", {}, h("h3", {}, AREAS[k]), level(s.level), cites(s.evidence, run)); }))),
+    h("section", { class: "project" }, h("h2", {}, "Fit for the job"), list(r.job_fit).length ? h("ul", { class: "rows" }, r.job_fit.map(j => h("li", {}, h("h3", {}, j.requirement), level(j.level), cites(j.evidence, run))))
+      : h("p", {}, "The report does not rate any requirement of the job description.")),
+    h("section", { class: "project" }, h("h2", {}, "Rules of thumb that were used"), list(r.heuristics).length ? [h("p", { class: "small muted" }, "Every number the system compared with a threshold, and where the threshold comes from."),
+      h("div", { class: "table", tabindex: "0", role: "region", "aria-label": "Rules of thumb" }, h("table", {}, h("thead", {}, h("tr", {}, ["What it measures", "Value", "Threshold", "Conclusion", "Source of the threshold"].map(t => h("th", { scope: "col" }, t)))),
+        h("tbody", {}, r.heuristics.map(x => h("tr", {}, h("td", {}, x.name), h("td", { class: "num" }, x.raw_value), h("td", { class: "num" }, x.threshold), h("td", {}, x.verdict), h("td", {}, x.source))))))]
+      : h("p", {}, "The report declares none."))), sourcePane())];
+}
+
+/* ---------- ranking ---------- */
+function ranking() {
+  const rows = list(DATA.ranking), title = h("h1", {}, "Ranking");
+  if (!rows.length) return [title, h("div", { style: { marginTop: "1.5rem" } }, empty("This page has no ranking", "Rank the runs with the harness, then build the page again with --ranking and the ranking.json file."))];
+  return [title, h("p", { class: "measure", style: { marginTop: ".75rem" } }, "Best fit first. The ranking step sees only the job description and the final reports."),
+    h("ol", { class: "rank" }, rows.map(row => {
+      const run = RUNS.find(r => r.candidate === row.candidate && r.report);
+      return h("li", {}, h("h2", {}, run ? h("a", { href: address("report", run) }, person(run)) : row.candidate), h("p", {}, row.reason),
+        h("p", { class: "small muted" }, run ? ["Verdict in the saved report: ", verdict(run.report.verdict)] : "The run of this candidate is not in this page."));
+    }))];
+}
+
+/* ---------- benchmarks ---------- */
+const isNumber = v => typeof v === "number" && isFinite(v);
+const amount = (v, unit) => isNumber(v) ? v.toLocaleString("en-US") + (unit === "%" ? "%" : unit ? " " + unit : "") : String(v ?? "Not measured");
+const baselineOf = m => m.baseline === null || m.baseline === undefined ? null : typeof m.baseline === "object" ? m.baseline : { label: "Baseline", value: m.baseline };
+function metric(m, short) {
+  const base = baselineOf(m), rows = [{ label: m.system || "This system", value: m.value, count: m.count, ours: true }].concat(base ? [base] : [], list(m.others));
+  const chart = rows.length > 1 && rows.every(r => isNumber(r.value) && r.value >= 0);
+  const top = m.unit === "%" ? 100 : Math.max(...rows.map(r => r.value), 0) || 1, pc = v => 100 * v / top + "%";
+  return h("figure", { class: "metric" }, h("figcaption", {}, h("h3", {}, m.label), m.better ? h("p", { class: "small muted" }, m.better === "lower" ? "Lower is better" : "Higher is better") : null),
+    chart ? h("div", { class: "bars" }, rows.map(r => [h("div", { class: "bar" + (r.ours ? " ours" : ""), title: r.label + ": " + amount(r.value, m.unit) + (r.count ? " (" + r.count + ")" : "") },
+      h("div", { class: "name" }, r.label, r.count ? h("small", {}, r.count) : null),
+      h("div", { class: "track" }, h("div", { class: "fill", style: { width: pc(r.value) } }), h("span", { class: "val", style: { left: pc(r.value) } }, amount(r.value, m.unit)))),
+      r.ours && list(m.interval).length === 2 ? h("div", { class: "range", title: "95% interval" }, h("span", { style: { left: pc(m.interval[0]), width: pc(m.interval[1] - m.interval[0]) } })) : null]))
+      : [h("p", { class: "lone" }, amount(m.value, m.unit)), base ? h("p", {}, base.label + ": " + amount(base.value, m.unit)) : null],
+    list(m.interval).length === 2 ? h("p", { class: "small" }, "95% interval: " + m.interval[0] + " to " + amount(m.interval[1], m.unit) + ". The sample is small, so the range is wide.") : null,
+    short ? null : [m.conditions ? h("p", { class: "small", style: { marginTop: ".35rem" } }, m.conditions) : null, h("p", { class: "small muted", style: { marginTop: ".35rem" } },
+      (isNumber(m.n) ? "Sample size: " + m.n + ". " : "") + (m.source ? "Source: " + m.source : ""))]);
+}
+function benchmarks() {
+  const rows = list(DATA.metrics), title = h("h1", {}, "Benchmarks");
+  if (!rows.length) return [title, h("div", { style: { marginTop: "1.5rem" } }, empty("This page has no benchmark results", "Build the page again with a metrics file: --metrics demo/metrics.json."))];
+  const groups = [...new Set(rows.map(m => m.group || "Other measurements"))];
+  return [title, h("p", { class: "measure", style: { marginTop: ".75rem" } }, "Each result is shown next to a simpler method where one was measured. The conditions are part of the result."),
+    groups.map(g => h("section", { class: "section" }, h("h2", {}, g), h("div", { class: "numbers" }, rows.filter(m => (m.group || "Other measurements") === g).map(m => metric(m, false))))),
+    h("section", { class: "section" }, h("h2", {}, "All results as a table"), h("div", { class: "table", tabindex: "0", role: "region", "aria-label": "All results" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["Measurement", "Result", "Baseline", "Also measured", "Sample size", "Conditions"].map(t => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, rows.map(m => { const b = baselineOf(m), cell = r => amount(r.value, m.unit) + (r.count ? " (" + r.count + ")" : "");
+        return h("tr", {}, h("td", {}, m.label), h("td", {}, (m.system ? m.system + ": " : "") + cell(m)), h("td", {}, b ? b.label + ": " + cell(b) : "None"), h("td", {}, list(m.others).map(o => o.label + ": " + cell(o)).join(", ") || "None"),
+          h("td", { class: "num" }, m.n ?? "Not given"), h("td", {}, m.conditions || "")); })))))];
+}
+
+/* ---------- live: only when demo/server.py serves this page ---------- */
+async function api(path, body) {
+  const reply = await fetch("/api/" + path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await reply.json();
+  if (!reply.ok) throw new Error(data.error || "The server refused the request.");
+  return data;
+}
+let liveProblem = null, waiting = null;
+async function act(what, path, body) {          // one call to the interviewer, with a visible waiting state
+  liveProblem = null; waiting = what; drawLive();
+  try { LIVE.session = await api(path, body); } catch (error) { liveProblem = error.message; }
+  waiting = null; drawLive(); poll();
+}
+function drawLive() { if (current.view === "live") draw(false); }
+function poll() {
+  clearTimeout(LIVE.timer);
+  if (!LIVE.session || LIVE.session.state !== "starting") return;
+  LIVE.timer = setTimeout(async () => {
+    try {
+      LIVE.session = await api("session");
+      const clock = document.getElementById("clock");
+      if (LIVE.session.state === "starting" && clock) clock.textContent = LIVE.session.elapsed + " s"; else drawLive();
+      if (LIVE.session.state === "ready") return act("Choosing the first question", "suggest", {});
+    } catch { liveProblem = "The server stopped answering. Start it again, then reload the page."; drawLive(); return; }
+    poll();
+  }, 1000);
+}
+const working = text => h("div", { role: "status" }, h("p", {}, text), h("div", { class: "busy" }));
+function live() {
+  const s = LIVE.session || {}, run = s.run, model = (s.model || LIVE.status.model || {}).message;
+  const top = [h("h1", {}, "Live interview"), h("p", { class: "measure", style: { marginTop: ".75rem" } }, model),
+    liveProblem || s.error ? h("div", { class: "empty error", role: "alert", style: { marginTop: "1.5rem" } }, h("h2", {}, "That did not work"), h("p", {}, liveProblem || s.error)) : null];
+  const restart = h("button", { type: "button", class: "plain", disabled: !!waiting, onclick: () => { if (!run || confirm("End this session and discard its answers?")) act("Closing the session", "reset", {}); } }, "Start over");
+  if (!s.state || s.state === "idle") {
+    const candidates = LIVE.status.candidates, pick = h("select", { id: "who" }, candidates.map(c => h("option", { value: c.id }, c.name + " (" + c.id + ")")));
+    const mode = h("select", { id: "mode" }, h("option", { value: "copilot" }, "Copilot: you can change every question"), h("option", { value: "ai_only" }, "AI only: the system asks and decides when to stop"));
+    return [top, h("section", { class: "section box", style: { maxWidth: "40rem", marginTop: "2rem" } }, h("h2", {}, "Choose a sample candidate"),
+      h("div", { class: "field" }, h("label", { for: "who" }, "Candidate"), pick), h("div", { class: "field" }, h("label", { for: "mode" }, "Mode"), mode),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "button", disabled: !!waiting || !candidates.length, onclick: () => act("Starting", "start", { candidate: pick.value, mode: mode.value }) }, "Read the resume and code")))];
+  }
+  if (s.state === "starting") return [top, h("section", { class: "section box", style: { maxWidth: "40rem", marginTop: "2rem" } }, h("h2", {}, "Reading the resume and code"),
+    h("p", {}, "With a model this can take several minutes, because it checks every claim. ", h("span", { id: "clock" }, (s.elapsed || 0) + " s")), h("div", { class: "busy" }))];
+  if (s.state === "failed") return [top, h("div", { class: "actions" }, restart)];
+  const n = run.turns.length, last = run.turns[n - 1], pending = s.pending;
+  const links = h("p", { style: { marginTop: "1rem" } }, h("a", { href: address("brief", run) }, "Read the brief"), n ? [" or ", h("a", { href: address("interview", run, n) }, "step through the answers")] : null);
+  afterDraw(() => openFirst(run));
+  let task;
+  if (s.state === "finished") task = h("section", {}, h("h2", {}, "The interview is over"), h("p", {}, plural(n, "answer") + " recorded. Verdict: ", verdict(run.report && run.report.verdict)),
+    h("div", { class: "actions" }, h("a", { href: address("report", run) }, "Open the report"), restart));
+  else if (waiting) task = working(waiting + ".");
+  else if (n >= s.limit || (pending && !pending.question && run.interview_mode === "ai_only")) task = h("section", {}, h("h2", {}, "No more questions"), h("p", {}, pending && !pending.question ? pending.reason : "The limit of " + s.limit + " questions is reached."),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "button", onclick: () => act("Writing the report", "report", {}) }, "Write the report"), restart));
+  else if (!pending) task = h("section", {}, h("div", { class: "actions" }, h("button", { type: "button", class: "button", onclick: () => act("Choosing the next question", "suggest", {}) }, "Next question"),
+    h("button", { type: "button", class: "plain", onclick: () => act("Writing the report", "report", {}) }, "End the interview and write the report"), restart));
+  else {
+    const own = run.interview_mode === "copilot", question = h("textarea", { id: "question", rows: 3, readonly: !own, maxlength: 2000 }), answer = h("textarea", { id: "answer", rows: 6, maxlength: 20000, class: "words" });
+    const drafts = LIVE.draft && LIVE.draft.turn === n ? LIVE.draft : LIVE.draft = { turn: n, question: pending.question || "", answer: "" };   // kept when you look at another view
+    question.value = drafts.question; answer.value = drafts.answer;
+    question.addEventListener("input", () => { drafts.question = question.value; });
+    answer.addEventListener("input", () => { drafts.answer = answer.value; });
+    const follow = last && last.feedback && last.feedback.follow_up;
+    task = h("section", {}, h("h2", {}, "Question " + (n + 1) + " of at most " + s.limit),
+      h("div", { class: "field" }, h("label", { for: "question" }, own ? "Question to ask (you can change it)" : "Question"), question),
+      h("p", { class: "small", style: { marginTop: ".5rem" } }, "Why: " + pending.reason), cites(pending.evidence, run),
+      own && follow ? h("div", { class: "actions" }, h("button", { type: "button", class: "plain small", onclick: () => { question.value = drafts.question = follow; question.focus(); } }, "Ask the follow-up instead")) : null,
+      h("div", { class: "field" }, h("label", { for: "answer" }, "Candidate's answer"), answer),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "button", onclick: () => { if (!question.value.trim()) { question.focus(); return; } act("Judging the answer", "turn", { question: question.value, answer: answer.value }); } }, "Submit the answer"),
+        h("button", { type: "button", class: "plain", onclick: () => act("Writing the report", "report", {}) }, "End the interview and write the report"), restart));
+  }
+  return [top, links, h("div", { class: "split", style: { marginTop: "2rem" } }, h("div", {}, task,
+    last ? h("section", { class: "notes" }, h("h2", {}, "Last answer"), h("div", { style: { marginTop: "1rem" } }, turnView(run, n))) : null, notesView(run, n)), sourcePane())];
+}
+async function findServer() {
+  if (!/^https?:$/.test(location.protocol) || !["127.0.0.1", "localhost"].includes(location.hostname)) return;
+  try { const status = await api("status"); if (!status.live) return; LIVE.status = status; LIVE.session = await api("session"); LIVE.on = true; } catch { return; }
+  draw(false); poll();
+}
+
+/* ---------- start ---------- */
+const DRAW = { overview, brief, interview, report, ranking, benchmarks, live };
+const themeButton = document.getElementById("theme");
+function setTheme(theme) { document.documentElement.dataset.theme = theme; themeButton.textContent = theme === "dark" ? "Light" : "Dark"; themeButton.setAttribute("aria-label", "Switch to the " + (theme === "dark" ? "light" : "dark") + " theme"); }
+let savedTheme = null; try { savedTheme = localStorage.getItem("theme"); } catch { /* storage can be blocked */ }
+const system = matchMedia("(prefers-color-scheme: dark)");
+setTheme(savedTheme === "dark" || savedTheme === "light" ? savedTheme : system.matches ? "dark" : "light");
+system.addEventListener("change", e => { if (!savedTheme) setTheme(e.matches ? "dark" : "light"); });
+themeButton.addEventListener("click", () => { savedTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; setTheme(savedTheme); try { localStorage.setItem("theme", savedTheme); } catch { /* same */ } });
+document.getElementById("skip").addEventListener("click", e => { e.preventDefault(); const t = main.querySelector("h1"); if (t) { t.tabIndex = -1; t.focus(); } });
+addEventListener("hashchange", () => {
+  const before = current, next = readAddress(), step = before.view === "interview" && next.view === "interview" && before.run === next.run;
+  if (step) { const id = document.activeElement && document.activeElement.id; draw(false); const b = id && document.getElementById(id); if (b && !b.disabled) b.focus(); else if (main.querySelector(".turns [aria-current]")) main.querySelector(".turns [aria-current]").focus({ preventScroll: true }); }
+  else draw(true);
+});
+addEventListener("keydown", e => {
+  if (e.key === "Escape") return closeSource();
+  if (current.view !== "interview" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !/^Arrow(Left|Right)$/.test(e.key)) return;
+  if (e.target.closest && e.target.closest("select, textarea, input, .source .body")) return;
+  const button = document.getElementById(e.key === "ArrowLeft" ? "back" : "next");
+  if (button && !button.disabled) { e.preventDefault(); button.click(); }
+});
+draw(false);
+findServer();
+</script>
+</body>
+</html>

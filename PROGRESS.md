@@ -51,7 +51,17 @@ So: **Python finds and checks, the LLM interprets.**
 - `find_term` is kept: unused in M1, a helper at most in M2.
 
 ## Next step (in order)
-**START HERE (updated 24 Dec, evening).**
+**START HERE (updated 25 Dec, night).** The student asked Claude to finish everything alone (24 Dec) and take the design decisions.
+Reasons are in `docs/DECISIONS.md`, numbers in `docs/RESULTS.md`. Nothing since `7beafaa` is committed.
+1. BUILT: guard, topics, search (BM25), controller.select, judge with screening, interview rules, job fit, ranking, persona lab, GPU lab, demo page.
+2. GPU: lab runs 1, 3, 4 done (`scratch/lab1`, `lab3`, `lab4`). Submission notebook ran on Kaggle in 184 s, no problems in the replies.
+3. **NEXT: lab run 5 on the newest code.** The upload was blocked by the app's safety check (our own attack texts were in the output) and needs
+   the student's OK. Steps: `python3 submission/pack.py`, new version of the Kaggle dataset `ai-interviewer-files`, import `eval/gpu_lab.ipynb`
+   again (110 minutes, shared-job ranking), update the dataset in the notebook, Save & Run All. Then rerun the submission notebook, update
+   `demo/metrics.json`, `docs/RESULTS.md`, README, and rebuild the demo with `--ranking`.
+4. Student: the two written documents, study `docs/DECISIONS.md`, make the submission notebook shareable, submit by 29 Dec.
+
+**Older notes, 24 Dec evening.**
 1. DONE: test set scored ONCE with frozen v5 (35 claims, `scratch/results_final`). Student predicted 28-30 for the 4B.
    | System | False accusations | Wrongly verified | Too cautious | Accuracy (95% interval) |
    |---|---|---|---|---|

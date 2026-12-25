@@ -8,7 +8,10 @@ into a valid code evidence object without inventing line numbers.
 
 from dataclasses import dataclass
 
-from interviewer.facts import is_vendored
+try:                                    # run from the repo root (our tests)
+    from interviewer.facts import is_vendored
+except ImportError:                     # loaded by the harness
+    from facts import is_vendored
 
 # Tunable, NOT measured yet: these are starting guesses. They must be measured
 # later (retrieval quality and prompt size vs. latency) and changed if needed.

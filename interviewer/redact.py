@@ -65,7 +65,7 @@ FILE_EXTENSIONS = {"js", "ts", "py", "md", "json", "java", "cpp", "hpp", "txt", 
 # ---------------------------------------------------------------------------
 # Step 2a: generic masking with regular expressions, anywhere in a text.
 # ---------------------------------------------------------------------------
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # A link: "https://..." / "www...." or a bare "host.tld/path" like "github.com/someone".
 LINK = re.compile(r"(?:https?://|www\.)\S+"
                   r"|(?<![\w./@-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.([a-z]{2,})/\S*", re.IGNORECASE)

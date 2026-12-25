@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = ["interviewer", "harness", "candidates", "examples/scripts", "ranking"]
-EXTRA = ["eval/interviewer_run.py"]       # only for our own GPU test
+EXTRA = ["eval/interviewer_run.py", "eval/personas.py", "eval/persona_score.py", "eval/generic_words_without.json", "eval/gpu_lab.py", "eval/screen_bench.py"]   # only for our own GPU tests
 
 if __name__ == "__main__":
     target = ROOT / "scratch" / "ai_interviewer.zip"

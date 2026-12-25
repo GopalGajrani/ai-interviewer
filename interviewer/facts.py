@@ -303,6 +303,7 @@ def match_repos(projects, repos):
 # Declared limits (not magic numbers):
 MAX_FILE_BYTES = 300_000   # bigger files are almost always generated, minified or data,
                            # not hand-written code; reading them would only cost time.
+PATCH_TIMEOUT_S = 3        # a commit is read during the interview, where a reply may take 20 s
 GIT_TIMEOUT_S = 60         # one git command may never block start() for long.
 
 # Only these git file kinds are real files. The harness refuses code evidence on
@@ -339,7 +340,7 @@ class RepoFacts:
     problems: list[str] = field(default_factory=list)  # anything that went wrong while reading
 
 
-def _git(repo_path, *args):
+def _git(repo_path, *args, timeout=GIT_TIMEOUT_S):
     """Run one read-only git command inside a repo. Returns its output, or None if git failed.
 
     It never raises: one broken repo must not crash the whole interview.
@@ -347,7 +348,7 @@ def _git(repo_path, *args):
     try:
         result = subprocess.run(
             ["git", "-c", "safe.directory=*", "-C", repo_path, *args],
-            capture_output=True, timeout=GIT_TIMEOUT_S,
+            capture_output=True, timeout=timeout,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -403,16 +404,19 @@ def read_files(repo_path):
 
 def read_commits(repo_path):
     """The history of main, oldest first, with the size of every commit."""
-    # %x1e and %x1f are invisible separator characters that never appear in normal text.
+    # %x00 separates the fields: git allows no zero byte in a name or a message, so no commit can fake one.
     # --numstat adds one line per changed file: "<added>\t<removed>\t<path>".
     log = _git(repo_path, "log", "main", "--reverse", "--no-renames", "--numstat",
-               "--format=%x1e%H%x1f%an%x1f%aI%x1f%s")
+               "--format=%x00%H%x00%an%x00%aI%x00%s%x00")
     if log is None:
         return [], ["git could not read the history of main"]
     commits = []
-    for record in log.split("\x1e")[1:]:
-        header, _newline, stats = record.partition("\n")
-        commit_id, author, date, message = header.split("\x1f", 3)
+    fields = log.split("\0")[1:]
+    for commit_id, author, date, message, stats in zip(*[iter(fields)] * 5):
+        try:
+            datetime.fromisoformat(date)
+        except ValueError:
+            date = "1970-01-01T00:00:00+00:00"          # an impossible date in the commit: keep the commit
         files = added = removed = 0
         for line in stats.splitlines():
             parts = line.split("\t")
@@ -424,6 +428,13 @@ def read_commits(repo_path):
             removed += int(parts[1]) if parts[1].isdigit() else 0
         commits.append(Commit(commit_id, author, date, message, files, added, removed))
     return commits, []
+
+
+def read_patch(repo_path, commit_id, limit):
+    """What one commit changed, as text lines, cut at `limit` lines. Empty if git failed."""
+    patch = _git(repo_path, "show", "--format=", "--no-renames", "--unified=2", "--no-color", "--no-ext-diff", commit_id,
+                 timeout=PATCH_TIMEOUT_S)
+    return [line[:300] for line in split_lines(patch or "") if not line.startswith(("index ", "--- ", "diff "))][:limit]
 
 
 def read_build(build_result):

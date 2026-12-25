@@ -1,0 +1,236 @@
+[
+  {
+    "id": "impostors-passed",
+    "group": "Interviewing simulated candidates",
+    "label": "Impostors called Author",
+    "value": 4,
+    "unit": "%",
+    "count": "1 of 24",
+    "interval": [
+      1,
+      20
+    ],
+    "system": "Lab run 4",
+    "baseline": {
+      "label": "First version: the model's opinion alone",
+      "value": 46,
+      "count": "11 of 24"
+    },
+    "better": "lower",
+    "headline": true,
+    "n": 24,
+    "conditions": "78 interviews on 6 sample candidates (13 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. The first version was fixed after its own results on the same candidates; the word list used here never saw the tested candidate.",
+    "source": "eval/personas.py, lab run 4 (25 Dec)"
+  },
+  {
+    "id": "authors-accused",
+    "group": "Interviewing simulated candidates",
+    "label": "Real authors called Not Author",
+    "value": 0,
+    "unit": "%",
+    "count": "0 of 12",
+    "interval": [
+      0,
+      24
+    ],
+    "system": "Lab run 4",
+    "baseline": {
+      "label": "First version",
+      "value": 0,
+      "count": "0 of 12"
+    },
+    "better": "lower",
+    "headline": true,
+    "n": 12,
+    "conditions": "78 interviews on 6 sample candidates (13 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. Half of them answer nervously, in weak English.",
+    "source": "eval/personas.py, lab run 4 (25 Dec)"
+  },
+  {
+    "id": "authors-recognised",
+    "group": "Interviewing simulated candidates",
+    "label": "Real authors called Author",
+    "value": 83,
+    "unit": "%",
+    "count": "10 of 12",
+    "interval": [
+      55,
+      95
+    ],
+    "system": "Lab run 4",
+    "baseline": {
+      "label": "First version",
+      "value": 92,
+      "count": "11 of 12"
+    },
+    "better": "higher",
+    "n": 12,
+    "conditions": "78 interviews on 6 sample candidates (13 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. The others end as Inconclusive: the price of stopping impostors. One of the two resumes really holds two false claims.",
+    "source": "eval/personas.py, lab run 4 (25 Dec)"
+  },
+  {
+    "id": "nervous-same",
+    "group": "Interviewing simulated candidates",
+    "label": "Same verdict for the same facts in weak English",
+    "value": 50,
+    "unit": "%",
+    "count": "3 of 6",
+    "interval": [
+      19,
+      81
+    ],
+    "system": "Lab run 4",
+    "baseline": {
+      "label": "First version",
+      "value": 83,
+      "count": "5 of 6"
+    },
+    "better": "higher",
+    "n": 6,
+    "conditions": "The same questions and facts, once fluent and once rewritten as short, hesitant English. The three differences are Author against Inconclusive, never Not Author. This is a known weakness.",
+    "source": "eval/personas.py, lab run 4 (25 Dec)"
+  },
+  {
+    "id": "claim-accuracy",
+    "group": "Checking resume claims",
+    "label": "Claims given the right status",
+    "value": 77,
+    "unit": "%",
+    "count": "27 of 35",
+    "interval": [
+      61,
+      88
+    ],
+    "system": "4B model",
+    "baseline": {
+      "label": "Keyword search",
+      "value": 40,
+      "count": "14 of 35"
+    },
+    "others": [
+      {
+        "label": "9B model",
+        "value": 74,
+        "count": "26 of 35"
+      }
+    ],
+    "better": "higher",
+    "headline": true,
+    "n": 35,
+    "conditions": "Held-out claims, scored once. Labels were suggested by an AI and then checked against the code by the student.",
+    "source": "eval/claim_bench"
+  },
+  {
+    "id": "false-accusations",
+    "group": "Checking resume claims",
+    "label": "False accusations",
+    "value": 0,
+    "unit": "%",
+    "count": "0 of 22",
+    "system": "4B model",
+    "baseline": {
+      "label": "Keyword search",
+      "value": 0,
+      "count": "0 of 22"
+    },
+    "others": [
+      {
+        "label": "9B model",
+        "value": 9,
+        "count": "2 of 22"
+      }
+    ],
+    "better": "lower",
+    "headline": false,
+    "n": 22,
+    "conditions": "Claims called contradicted although their label is not contradicted. Same 35 held-out claims. The keyword search never says contradicted, so it cannot make this mistake.",
+    "source": "eval/claim_bench"
+  },
+  {
+    "id": "wrongly-verified",
+    "group": "Checking resume claims",
+    "label": "Claims wrongly verified",
+    "value": 30,
+    "unit": "%",
+    "count": "6 of 20",
+    "system": "4B model",
+    "baseline": {
+      "label": "Keyword search",
+      "value": 80,
+      "count": "16 of 20"
+    },
+    "others": [
+      {
+        "label": "9B model",
+        "value": 25,
+        "count": "5 of 20"
+      }
+    ],
+    "better": "lower",
+    "headline": false,
+    "n": 20,
+    "conditions": "Claims called verified although their label is not verified. Same 35 held-out claims.",
+    "source": "eval/claim_bench"
+  },
+  {
+    "id": "json-writing-time",
+    "group": "Speed and memory",
+    "label": "Time to answer 3 prompts in a fixed JSON format",
+    "value": 26.9,
+    "unit": "s",
+    "system": "Our writing loop",
+    "baseline": {
+      "label": "Standard writing loop",
+      "value": 53.1
+    },
+    "better": "lower",
+    "headline": true,
+    "n": 3,
+    "conditions": "3 real prompts, 4B model, total time. The output was identical, 2.0 times faster.",
+    "source": "eval/brain_check.py"
+  },
+  {
+    "id": "prepare",
+    "group": "Speed and memory",
+    "label": "Time to prepare one candidate",
+    "value": 98,
+    "unit": "s",
+    "system": "4B model",
+    "baseline": {
+      "label": "Limit",
+      "value": 600
+    },
+    "better": "lower",
+    "n": 6,
+    "conditions": "Median of 6 candidates with 2 projects each (60 to 117 s), on one T4, model already loaded for all but the first.",
+    "source": "eval/personas.py, lab run 4 (25 Dec)"
+  },
+  {
+    "id": "judge",
+    "group": "Speed and memory",
+    "label": "Time to judge one answer",
+    "value": 5.8,
+    "unit": "s",
+    "system": "4B model",
+    "baseline": {
+      "label": "Limit",
+      "value": 20
+    },
+    "better": "lower",
+    "n": 457,
+    "conditions": "Median of 457 answers; 95% took less than 11.4 s, the slowest 15.0 s. Suggesting a question takes no measurable time.",
+    "source": "eval/personas.py, lab run 4 (25 Dec)"
+  },
+  {
+    "id": "gpu-memory",
+    "group": "Speed and memory",
+    "label": "GPU memory used by the 4B model",
+    "value": 5.2,
+    "unit": "GB",
+    "system": "4B model",
+    "baseline": null,
+    "better": "lower",
+    "n": null,
+    "conditions": "Measured on a T4 GPU.",
+    "source": "eval/claim_bench"
+  }
+]

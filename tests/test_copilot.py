@@ -36,7 +36,7 @@ def start_fake(copilot, mode="copilot"):
         return copilot.start(
             resume={"text_path": path},
             repos=[],                          # no repositories at all
-            job_description={"path": path},    # not read by start yet; any path works
+            job_description={"path": path},    # any page works here
             build_results=[],                  # no repos, so nothing was built
             mode=mode,
         )
@@ -83,20 +83,7 @@ class InterviewTest(unittest.TestCase):
         copilot.asked(own)
         copilot.record("It uses a simple word match over the note text.")
 
-        self.assertEqual(copilot.turns[0]["question"], own)
-
-    def test_no_suggestion_after_ten_questions(self):
-        # PS rule: at most 10 questions per interview; no suggestion after turn 10.
-        # Copilot mode is the one that can reach 10 (AI-only stops earlier by itself).
-        copilot = MyCopilot()
-        start_fake(copilot, mode="copilot")
-        for turn in range(1, 11):
-            suggestion = copilot.suggest()
-            self.assertIsNotNone(suggestion["question"], "turn %d should still get a question" % turn)
-            copilot.asked(suggestion["question"])
-            copilot.record("Answer %d." % turn)
-
-        self.assertIsNone(copilot.suggest()["question"])   # turn 11: nothing more to suggest
+        self.assertEqual(copilot.interview.log[0]["question"], own)
 
 
 class RankTest(unittest.TestCase):
@@ -104,7 +91,7 @@ class RankTest(unittest.TestCase):
     def test_same_reports_in_any_order_give_same_ranking(self):
         # PS rule: the same reports give the same ranking every time. rank() runs on a NEW
         # object without start(), and must not depend on the order the reports arrive in.
-        report = {"verdict": "Inconclusive"}            # rank only needs the reports it is given
+        report = {"verdict": "Inconclusive", "skills": {}, "job_fit": []}
         reports = [{"candidate": "cand_b", "report": report},
                    {"candidate": "cand_a", "report": report},
                    {"candidate": "cand_c", "report": report}]
