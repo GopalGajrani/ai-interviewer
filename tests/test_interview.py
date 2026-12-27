@@ -108,9 +108,23 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(talk.report()["verdict"], "Inconclusive")
         self.assertEqual(interview.code_details("It calls fsync in saveNote", "def save_note(): fsync()", "how to save a note"), ["fsync"])
 
+    def test_an_answer_that_names_nothing_is_neither_correct_nor_a_conflict(self):
+        empty = "Placeholder answer 2. Replace this with what the candidate said."
+        for result in ("correct", "conflict"):
+            talk, _ = make(JudgeBrain(says(result, 4)))
+            play(talk, answer=empty)
+            self.assertEqual({t["result"] for t in talk.log}, {"vague"})
+            self.assertEqual(talk.report()["verdict"], "Inconclusive")
+            self.assertTrue(all(s["level"] is None for s in talk.report()["skills"].values()))
+
+    def test_one_short_fact_in_weak_english_is_enough_to_be_judged(self):
+        self.assertTrue(interview.says_something("umm flock, two process", "with flock(path) as f:"))
+        self.assertTrue(interview.says_something("Because overlap.", "What happens when two saves overlap?"))
+        self.assertFalse(interview.says_something("It is just better like that.", "with flock(path) as f:"))
+
     def test_a_correct_general_answer_gets_one_more_specific_question(self):
         talk, _ = make(JudgeBrain(says()))
-        play(talk, 2, "It stores the data in a file, for safety.")
+        play(talk, 2, "It will save every note with a write, for safety.")
         self.assertEqual(talk.projects[0].strong, [])
         self.assertEqual(talk.next()["question"], "What happens when two saves overlap?")
 

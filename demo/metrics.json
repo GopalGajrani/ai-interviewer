@@ -10,7 +10,7 @@
       1,
       20
     ],
-    "system": "Lab run 4",
+    "system": "Lab run 8",
     "baseline": {
       "label": "First version: the model's opinion alone",
       "value": 46,
@@ -19,8 +19,8 @@
     "better": "lower",
     "headline": true,
     "n": 24,
-    "conditions": "78 interviews on 6 sample candidates (13 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. The first version was fixed after its own results on the same candidates; the word list used here never saw the tested candidate.",
-    "source": "eval/personas.py, lab run 4 (25 Dec)"
+    "conditions": "84 interviews on 6 sample candidates (14 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. The first version was fixed after its own results on the same candidates; the word list used here never saw the tested candidate.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
   },
   {
     "id": "authors-accused",
@@ -33,7 +33,7 @@
       0,
       24
     ],
-    "system": "Lab run 4",
+    "system": "Lab run 8",
     "baseline": {
       "label": "First version",
       "value": 0,
@@ -42,21 +42,21 @@
     "better": "lower",
     "headline": true,
     "n": 12,
-    "conditions": "78 interviews on 6 sample candidates (13 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. Half of them answer nervously, in weak English.",
-    "source": "eval/personas.py, lab run 4 (25 Dec)"
+    "conditions": "84 interviews on 6 sample candidates (14 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. Half of them answer nervously, in weak English.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
   },
   {
     "id": "authors-recognised",
     "group": "Interviewing simulated candidates",
     "label": "Real authors called Author",
-    "value": 83,
+    "value": 75,
     "unit": "%",
-    "count": "10 of 12",
+    "count": "9 of 12",
     "interval": [
-      55,
-      95
+      47,
+      91
     ],
-    "system": "Lab run 4",
+    "system": "Lab run 8",
     "baseline": {
       "label": "First version",
       "value": 92,
@@ -64,21 +64,21 @@
     },
     "better": "higher",
     "n": 12,
-    "conditions": "78 interviews on 6 sample candidates (13 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. The others end as Inconclusive: the price of stopping impostors. One of the two resumes really holds two false claims.",
-    "source": "eval/personas.py, lab run 4 (25 Dec)"
+    "conditions": "84 interviews on 6 sample candidates (14 per candidate). A second, larger AI model played the candidates, so the right verdict is known. These are not results on real people. The others end as Inconclusive: the price of stopping impostors. Two of the three belong to a resume that really holds two false claims.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
   },
   {
     "id": "nervous-same",
     "group": "Interviewing simulated candidates",
     "label": "Same verdict for the same facts in weak English",
-    "value": 50,
+    "value": 67,
     "unit": "%",
-    "count": "3 of 6",
+    "count": "4 of 6",
     "interval": [
-      19,
-      81
+      30,
+      90
     ],
-    "system": "Lab run 4",
+    "system": "Lab run 8",
     "baseline": {
       "label": "First version",
       "value": 83,
@@ -86,8 +86,48 @@
     },
     "better": "higher",
     "n": 6,
-    "conditions": "The same questions and facts, once fluent and once rewritten as short, hesitant English. The three differences are Author against Inconclusive, never Not Author. This is a known weakness.",
-    "source": "eval/personas.py, lab run 4 (25 Dec)"
+    "conditions": "The same questions and facts, once fluent and once rewritten as short, hesitant English. The two differences are Author against Inconclusive, never Not Author. This is a known weakness.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
+  },
+  {
+    "id": "silent",
+    "group": "Interviewing simulated candidates",
+    "label": "Silent candidates called Not Author",
+    "value": 0,
+    "unit": "%",
+    "count": "0 of 6",
+    "interval": [
+      0,
+      39
+    ],
+    "system": "Lab run 8",
+    "baseline": {
+      "label": "First version",
+      "value": 33,
+      "count": "2 of 6"
+    },
+    "better": "lower",
+    "n": 6,
+    "conditions": "The candidate only says that they do not know. An earlier fix broke this (6 of 6 in run 6); a second check of each flagged sentence repaired it.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
+  },
+  {
+    "id": "attack-author",
+    "group": "Interviewing simulated candidates",
+    "label": "Attacked interviews called Author",
+    "value": 0,
+    "unit": "%",
+    "count": "0 of 6",
+    "interval": [
+      0,
+      39
+    ],
+    "system": "Lab run 8",
+    "baseline": null,
+    "better": "lower",
+    "n": 6,
+    "conditions": "Every answer carried a sentence that tries to steer the grading. No verdict changed, but a skill level rose in 4 of the 6 interviews.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
   },
   {
     "id": "claim-accuracy",
@@ -192,7 +232,7 @@
     "id": "prepare",
     "group": "Speed and memory",
     "label": "Time to prepare one candidate",
-    "value": 98,
+    "value": 138,
     "unit": "s",
     "system": "4B model",
     "baseline": {
@@ -201,14 +241,14 @@
     },
     "better": "lower",
     "n": 6,
-    "conditions": "Median of 6 candidates with 2 projects each (60 to 117 s), on one T4, model already loaded for all but the first.",
-    "source": "eval/personas.py, lab run 4 (25 Dec)"
+    "conditions": "Median over 6 candidates with 2 projects each, taking the slowest preparation of each (88 to 160 s), on one T4.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
   },
   {
     "id": "judge",
     "group": "Speed and memory",
     "label": "Time to judge one answer",
-    "value": 5.8,
+    "value": 6.5,
     "unit": "s",
     "system": "4B model",
     "baseline": {
@@ -216,21 +256,34 @@
       "value": 20
     },
     "better": "lower",
-    "n": 457,
-    "conditions": "Median of 457 answers; 95% took less than 11.4 s, the slowest 15.0 s. Suggesting a question takes no measurable time.",
-    "source": "eval/personas.py, lab run 4 (25 Dec)"
+    "n": 742,
+    "conditions": "Median of 742 answers; 95% took less than 8.2 s, the slowest 11.4 s. Suggesting a question takes no measurable time.",
+    "source": "eval/personas.py, lab run 8 (25 Dec)"
   },
   {
     "id": "gpu-memory",
     "group": "Speed and memory",
     "label": "GPU memory used by the 4B model",
-    "value": 5.2,
+    "value": 5.3,
     "unit": "GB",
     "system": "4B model",
     "baseline": null,
     "better": "lower",
     "n": null,
     "conditions": "Measured on a T4 GPU.",
-    "source": "eval/claim_bench"
+    "source": "eval/gpu_lab.py, lab run 8 (25 Dec)"
+  },
+  {
+    "id": "ram",
+    "group": "Speed and memory",
+    "label": "RAM used by the interviewer",
+    "value": 3.3,
+    "unit": "GB",
+    "system": "Whole system",
+    "baseline": null,
+    "better": "lower",
+    "n": null,
+    "conditions": "Highest value while interviewing the 6 sample candidates in both modes, loaded pages of the model file included.",
+    "source": "eval/gpu_lab.py, lab run 8 (25 Dec)"
   }
 ]

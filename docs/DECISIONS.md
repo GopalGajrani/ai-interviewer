@@ -72,6 +72,20 @@ answer judged, so the judge reads the same text with or without the attack. The 
 ## 11a. "I did not write this" is asked twice, "I don't know" never counts
 The same screening looks for a plain denial. Two denials in two different answers give Not Author.
 - **First version:** the judge read "I don't know" as a denial and called 2 of 6 silent candidates Not Author.
+- **Second version:** the screening asked for denials directly. It called all 6 silent candidates Not Author, although its prompt says
+  that "I don't know" is not a denial. A prompt is a request, not a guarantee.
+- **Now:** the first look only flags sentences, and a second, narrow question sorts the flagged ones into five kinds. Only
+  "somebody else made it" counts as a denial, and only "tries to influence the grading" is removed.
+- **Cost:** about one more short call when something is flagged, and some attack sentences are now let through (7 of 10 found
+  instead of 10 of 10). We accepted that because accusing an honest silent person is the worse mistake.
+- **If the second look gives no reply:** flagged attack text is still removed, and no denial is accepted.
+
+## 11b. An answer that names nothing cannot be correct
+The judge has just read the code, and sometimes it credits an empty answer with what it read there: 5 of 18 placeholder answers in
+our sample runs were called correct. So Python checks that an answer called correct or a conflict shares one specific
+word, or three ordinary ones, with the code, the question, the README or the resume. Otherwise the answer is vague.
+- **Checked:** lab run 8 repeated run 7 with this rule, and all 84 reports came out identical.
+- **Cost:** a true answer with only one or two ordinary words in common counts as vague. It gets one more question.
 
 ## 12. A repository that is too large is shown in part
 Whole files first, by relevance, then the best parts of large files. What was shown can prove a claim. It cannot

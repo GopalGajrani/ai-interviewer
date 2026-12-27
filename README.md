@@ -25,12 +25,15 @@ All 7 methods work with a local model, in both modes, and the submission noteboo
 |---|---|
 | Resume claims given the right status (35 held-out claims) | **77%**, keyword search 40% |
 | Impostors called Author (24 simulated interviews) | **1**, first version 11 |
+| Silent candidates called Not Author (6 simulated interviews) | **0** |
+| Attacked interviews called Author (6 simulated interviews) | **0** |
 | Real authors called Not Author (12 simulated interviews) | **0** |
-| Prepare a candidate / judge an answer (median) | 98 s / 5.8 s |
-| GPU memory | 5.3 GB |
+| Prepare a candidate / judge an answer (median) | 138 s / 6.5 s |
+| GPU memory / RAM | 5.3 GB / 3.3 GB |
+| Same inputs, same reports (84 interviews, run twice) | **84 of 84** identical |
 
-The candidates are simulated by a second model, and the rules were tuned on the same six samples. The newest changes have not run on
-a GPU yet. How each number was measured, and where the system still fails: [docs/RESULTS.md](docs/RESULTS.md).
+The candidates are simulated by a second model, and the rules were tuned on the same six samples. These are
+results of the final code. How each number was measured, and where the system still fails: [docs/RESULTS.md](docs/RESULTS.md).
 Why it is built this way: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Demo

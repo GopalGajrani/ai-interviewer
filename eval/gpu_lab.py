@@ -9,6 +9,7 @@
 """
 import argparse
 import os
+import resource
 import subprocess
 import sys
 import threading
@@ -71,12 +72,13 @@ def main():
     run(["eval/screen_bench.py", args.out / "screen_bench.json"], found[0], args.out / "screen_bench.txt")
     code = run(["eval/interviewer_run.py", args.out / "samples"], found[0], args.out / "samples.txt")
     alone = peak.get(found[0])
-    print("SAMPLES exit code %d | highest GPU memory with only the interviewer: %s MB" % (code, alone), flush=True)
+    ram = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024      # largest child process so far, model file pages included
+    print("SAMPLES exit code %d | highest GPU memory with only the interviewer: %s MB | highest RAM: %d MB" % (code, alone, ram), flush=True)
     personas(found[0], SPLIT[0] if second else SPLIT[0] + SPLIT[1])
     if second:
         second.join()
     stop.set()
-    (args.out / "memory.txt").write_text("interviewer alone: %s MB\npeak per GPU: %s\n" % (alone, peak), encoding="utf-8")
+    (args.out / "memory.txt").write_text("interviewer alone: %s MB\nRAM of the interviewer: %d MB\npeak per GPU: %s\n" % (alone, ram, peak), encoding="utf-8")
     subprocess.run([sys.executable, "eval/persona_score.py", str(args.out / "personas")], cwd=ROOT)
 
 

@@ -10,7 +10,7 @@ Updated at the end of every session with `/wrap`. A new session starts by readin
 - M4 Explained & shipped ............ 24–29 Dec
 
 ## Current status
-- Milestone: **M1 complete; `copilot.py` code review done (12 Dec)**. Overall ~35%. Next: start of M2 (`job_fit` benchmark).
+- Milestone: **M4, system finished and measured (25 Dec)**; the student's two documents and the submission are left. Older notes follow.
 - 12 Dec (review session, no code changes): walked through `facts.py` (3 parts, real output on candidate_01) and all
   of `copilot.py` (start → suggest/asked/record → report → rank) line by line. Student now understands: why
   all-unverifiable is safe (needs no evidence, can't accuse); why embeddings can't verify claims (topic ≠ truth,
@@ -51,15 +51,23 @@ So: **Python finds and checks, the LLM interprets.**
 - `find_term` is kept: unused in M1, a helper at most in M2.
 
 ## Next step (in order)
-**START HERE (updated 25 Dec, night).** The student asked Claude to finish everything alone (24 Dec) and take the design decisions.
-Reasons are in `docs/DECISIONS.md`, numbers in `docs/RESULTS.md`. Nothing since `7beafaa` is committed.
-1. BUILT: guard, topics, search (BM25), controller.select, judge with screening, interview rules, job fit, ranking, persona lab, GPU lab, demo page.
-2. GPU: lab runs 1, 3, 4 done (`scratch/lab1`, `lab3`, `lab4`). Submission notebook ran on Kaggle in 184 s, no problems in the replies.
-3. **NEXT: lab run 5 on the newest code.** The upload was blocked by the app's safety check (our own attack texts were in the output) and needs
-   the student's OK. Steps: `python3 submission/pack.py`, new version of the Kaggle dataset `ai-interviewer-files`, import `eval/gpu_lab.ipynb`
-   again (110 minutes, shared-job ranking), update the dataset in the notebook, Save & Run All. Then rerun the submission notebook, update
-   `demo/metrics.json`, `docs/RESULTS.md`, README, and rebuild the demo with `--ranking`.
-4. Student: the two written documents, study `docs/DECISIONS.md`, make the submission notebook shareable, submit by 29 Dec.
+**START HERE (updated 25 Dec, afternoon).** The student asked Claude to finish everything alone (24 Dec) and take the design decisions.
+Reasons are in `docs/DECISIONS.md`, numbers in `docs/RESULTS.md`. Last commit: `69504e2`; later changes are not committed yet: documents, demo, `says_something`.
+1. DONE: the whole system, tests (290 pass), demo page built from lab run 8 (six interviews for one shared job, with their ranking).
+2. DONE: lab run 7 on the final code (`scratch/lab7`): real authors called Not Author 0/12, silent 0/6, attacked called Author 0/6,
+   impostors called Author 1/24, 0 invalid replies, 0 late calls. It ran on Kaggle dataset version 7.
+3. DONE: after run 7, `says_something` was added (an answer that names nothing cannot be correct; DECISIONS 11b). It changes no code-checked
+   answer of run 7. Dataset version 8 holds the final code; submission notebook version 5 ran on it in 208 s, no problems in the replies.
+4. Known limits, not fixed on purpose (more tuning on the same six samples would only fit them): attacks can raise a skill level,
+   weak English ends more often as Inconclusive. Do not change `interviewer/` without a new lab run.
+5. Student: the two written documents, study `docs/DECISIONS.md`, make the submission notebook shareable, submit by 29 Dec.
+DONE: lab run 8 (`scratch/lab8`, dataset version 9, final code): RAM 3295 MB, GPU 5267 MB, all 84 briefs and reports byte-identical to run 7,
+a bit slower (start max 160 s, record max 11.4 s). Documents, README and demo use run 8. Demo rebuild: `scratch/demo8.sh`.
+DONE 26 Dec: checked why a live AI-only interview (candidate_05, author) ended Inconclusive when the lab says Author. Not the GPUs (1 or 2: identical
+to the lab). The lab uses a word list without that candidate; the shipped full list gives Inconclusive, identical twice. No code changed.
+Live demo: `demo/live_interview.ipynb` (Kaggle: ai-interviewer-live), not in the scheduled commit of 27 Dec.
+To submit: the Git repository AND the notebook link. The notebook and its private dataset `ai-interviewer-files` must both be shared.
+Optional: baseline comparison (C4), job-fit benchmark (C5), video.
 
 **Older notes, 24 Dec evening.**
 1. DONE: test set scored ONCE with frozen v5 (35 claims, `scratch/results_final`). Student predicted 28-30 for the 4B.

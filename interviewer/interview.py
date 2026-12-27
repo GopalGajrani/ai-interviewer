@@ -155,6 +155,16 @@ def code_details(answer, code, public):
     return sorted(w for w in found if len(w) > 2 or w.isdigit())
 
 
+def says_something(answer, known):
+    """True if the answer shares one specific word, or three ordinary ones, with the code, the question, the README or the resume.
+
+    The judge sometimes credits an empty answer with what it has just read in the code. An answer that
+    names nothing cannot be correct, and it cannot be false either.
+    """
+    shared = {w for w in set(words(answer)) & set(words(known)) if len(w) > 1}
+    return bool(shared - GENERIC) or len(shared) >= 3
+
+
 class Interview:
 
     def __init__(self, brain, checker, projects, requirements, mode):
@@ -344,7 +354,11 @@ class Interview:
         got = judge(self.brain, self.question, screened, turn, parts, history, terms)
         got.evidence = self.checker.keep_real(got.evidence)
         code = "\n".join(line or "" for part in parts for line in part.lines)
-        details = code_details(got.used, code, (project.public if project else "") + "\n" + self.question)
+        public = (project.public if project else "") + "\n" + self.question
+        details = code_details(got.used, code, public)
+        if got.result in ("correct", "conflict") and got.wrote != "none_of_it" and not says_something(got.used, code + "\n" + public):
+            got.result, got.level, got.specific = "vague", 0, False
+            got.assessment = "The answer names nothing from this project or the question, so there is nothing to check."
         self.log.append({"turn": turn, "question": self.question, "answer": answer, "topic": slot.competency if slot else "own question",
                          "project": slot.project if slot else None, "result": got.result, "got": got, "level": got.level,
                          "slot": slot, "follow_up": None, "details": details})

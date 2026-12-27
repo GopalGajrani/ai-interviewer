@@ -437,7 +437,7 @@ function proof() {
     for (const c of list(p.claims)) for (const e of list(c.evidence)) {
       const x = e.type === "code" && run.exhibits[exhibitKey(e)];
       if (!x || x.missing) continue;
-      const score = (c.status === "verified" || c.status === "contradicted" ? 1000 : 500) - x.lines.length;
+      const score = (c.status === "verified" || c.status === "contradicted" ? 1000 : 500) - Math.abs(x.lines.length - 10);   // about ten lines: enough to show something, short enough to read
       if (!best || score > best.score) best = { score, run, e, x, project: p, claim: c };
     }
     for (const s of list(p.statements)) for (const e of list(s.evidence)) {
