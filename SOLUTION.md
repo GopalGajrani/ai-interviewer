@@ -57,7 +57,7 @@ The model is Qwen3.5 4B in 4-bit form, run with llama-cpp-python 0.3.25. Tempera
 
 ## 2. How I tested it
 
-**Claim benchmark.** The samples come without correct answers, so I collected 62 resume claims and labelled each one. An AI suggested the labels and I checked them against the code. I tuned the prompt on 27 claims through five versions, froze version 5, and then scored the other 35 once. Both sets share some repositories, so the test is not fully independent.
+**Claim benchmark.** The samples come without correct answers, so I built a set of 62 claims, 42 from the resumes and 20 written by an AI. An AI also suggested the labels and I checked them against the code. I tuned the prompt on 27 claims through five versions, froze version 5, and then scored the other 35 once. Both sets share some repositories, so the test is not fully independent.
 
 **Simulated candidates.** A second, larger model (Qwen3.5 9B) plays the candidate.
 
