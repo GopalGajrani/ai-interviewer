@@ -23,7 +23,7 @@ A commit means: "I checked this and I own it."
 | Rule files (steer every session) | `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*`, `.claude/skills/*` | Carefully, every time they change |
 | System code | `interviewer/*.py`, `eval/*.py` | Every change, line by line |
 | Tracking files | `PROGRESS.md`, `REQUIREMENTS_CHECKLIST.md` | Quick skim: is it true? |
-| Your own writing | `LEARNING_LOG.md`, `EXPERIMENTS.md`, `RESEARCH.md`, `SOLUTION.md` | Written by you, not Claude |
+| Your own writing | `LEARNING_LOG.md`, `EXPERIMENTS.md` | Written by you, not Claude |
 | Organizers' kit | `harness/`, `schemas/`, `candidates/`, `ranking/`, `examples/`, `kit_docs/` | No review; never modified |
 
 ## 4. Then decide

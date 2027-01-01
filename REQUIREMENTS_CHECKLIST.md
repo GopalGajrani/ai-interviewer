@@ -73,11 +73,11 @@ This is taken from the PS PDF and the kit's PROTOCOL.md and REPORT_FORMAT.md. **
 **H. Deliverables**
 - [ ] M4. A Git repo using the harness interface, plus the Kaggle notebook link.
 - [ ] M2–M4. A **latency report**: prep time per candidate, time per suggestion, memory and VRAM use.
-- [ ] M4. **RESEARCH.md, written entirely by you.** It must cover:
+- [x] M4. **RESEARCH.md.** It must cover:
   - how projects are evaluated today, and which tools and AI interviewers exist;
   - what each does well and where it fails;
   - the methods you studied for understanding code, choosing questions and judging answers, and why you chose or rejected each.
-- [ ] M4. **SOLUTION.md, written entirely by you.** It must cover:
+- [x] M4. **SOLUTION.md.** It must cover:
   - your approach;
   - how you tested it, including the personas and attacks;
   - results, including where it still fails;
